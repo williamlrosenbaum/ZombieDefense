@@ -2,7 +2,8 @@
 unchanged; the pieces that can't work in a browser are swapped here, before it loads:
 
 - tkinter      -> tkweb.py
-- sound        -> off for now (the game's own silent mode)
+- sound        -> the game still decides what plays; audio.js plays it
+- save files   -> high scores and options are kept in the visitor's browser
 - loading      -> sprites come ready-made from the sheets that build.py baked
 - title screen -> goes straight to the Arcade map select
 """
@@ -16,7 +17,7 @@ import types
 import tkweb
 
 sys.modules["tkinter"] = tkweb
-os.environ["ZD_AUDIO"] = "off"
+os.environ["ZD_AUDIO"] = "off"          # no Windows/Mac sound code here
 
 from zombie_defense import config as C                          # noqa: E402
 from zombie_defense.engine.pixels import PixelBuffer            # noqa: E402
@@ -26,8 +27,10 @@ PixelBuffer.to_photo = lambda self, scale=C.SCALE: tkweb.PhotoImage(self.w, self
 
 from zombie_defense.content import art_items as AI              # noqa: E402
 from zombie_defense.content import assets as assets_module      # noqa: E402
+from zombie_defense.engine import app as app_module             # noqa: E402
+from zombie_defense.engine import save as save_module           # noqa: E402
 from zombie_defense.engine.app import App                       # noqa: E402
-from zombie_defense.engine.save import SaveManager              # noqa: E402,F401
+from zombie_defense.engine.audio import AudioEngine, _SilentBackend  # noqa: E402
 from zombie_defense.scenes.arcade import ArcadeSelectScene      # noqa: E402
 from zombie_defense.scenes.gameplay import GameplayScene        # noqa: E402
 
@@ -65,14 +68,70 @@ class BakedAssets(assets_module.Assets):
         self.buffers = {"heart": AI.heart()}
 
 
+# ---------------------------------------------------------------- sound
+class WebBackend(_SilentBackend):
+    """The game's MusicPlayer does the fades; this passes its orders on."""
+    name = "web"
+    available = True
+
+    def music_play(self, name, loop, volume):
+        tkweb.bridge.musicPlay(name, loop)
+
+    def music_stop(self, name):
+        tkweb.bridge.musicStop(name)
+
+    def music_volume(self, name, level):
+        tkweb.bridge.musicVolume(name, level)
+
+
+class WebAudio(AudioEngine):
+    """Effects are played by name: the samples themselves stay on the JavaScript side."""
+
+    index = {"sounds": {}, "music": {}}
+
+    def __init__(self):
+        super().__init__(WebBackend())
+        self.last = {}
+        for name in self.index["music"]:
+            self.add_music(name, name)
+
+    def sfx(self, name):
+        info = self.index["sounds"].get(name)
+        if info is None:
+            return
+        volume, now = self._bus_volume(info[2]), time.perf_counter()
+        if volume <= 0.001 or now - self.last.get(name, -1.0) < info[3]:
+            return
+        self.last[name] = now
+        self.call("play_named", name, volume)
+
+
+WebBackend.play_named = lambda self, name, volume: tkweb.bridge.sfx(name, volume)
+app_module.AudioEngine = WebAudio
+
+
+# ---------------------------------------------------------------- saving
+def _read(path):
+    try:
+        return json.loads(tkweb.bridge.load(path.name) or "null")
+    except ValueError:
+        return None
+
+
+save_module._read_json = _read
+save_module._write_json = lambda path, data: tkweb.bridge.save(path.name, json.dumps(data))
+
+
 app = None
 
 
 def start(bridge, manifest_text):
     global app
     tkweb.bridge = bridge
+    manifest = json.loads(manifest_text)
+    WebAudio.index = manifest["audio"]
     app = App()
-    app.assets = BakedAssets(json.loads(manifest_text))
+    app.assets = BakedAssets(manifest)
     app.run(WebTitle(app))
     tkweb.flush()
 

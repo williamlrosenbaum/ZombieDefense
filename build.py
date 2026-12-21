@@ -24,6 +24,7 @@ import tkweb                                                    # noqa: E402
 sys.modules["tkinter"] = tkweb
 from zombie_defense import config as C                          # noqa: E402
 from zombie_defense.engine.pixels import PixelBuffer, encode_png  # noqa: E402
+from zombie_defense.engine.synth import read_wav               # noqa: E402
 
 PixelBuffer.to_photo = lambda self, scale=C.SCALE: tkweb.PhotoImage(self.w, self.h, self.data, scale)
 
@@ -31,9 +32,12 @@ from zombie_defense.content.art_scenes import paint_scene       # noqa: E402
 from zombie_defense.content.art_tiles import MapRenderer        # noqa: E402
 from zombie_defense.content.assets import Assets                # noqa: E402
 from zombie_defense.content.maps import MAPS                    # noqa: E402
+from zombie_defense.content.sound import sound_steps            # noqa: E402
 from zombie_defense.game.tilemap import GameMap                 # noqa: E402
 
 SCENES = ["title", "card0", "card1", "card2", "victory", "gameover"]     # what Arcade shows
+# what Arcade plays, in the order it is downloaded
+TRACKS = ["menu", "build", "combat1", "combat2", "danger", "boss", "combat3", "gameover"]
 
 
 class Sheets:
@@ -80,6 +84,55 @@ class Sheets:
         self.files.append(name)
 
 
+# ---------------------------------------------------------------- sound
+BLOCK = 32
+
+
+def pack(samples):
+    """16-bit samples -> 8 bits each. Every 32 samples share a step size, so quiet sounds stay
+    as clean as loud ones: one byte of step size, then 32 values (audio.js unpacks them)."""
+    out = bytearray()
+    for i in range(0, len(samples), BLOCK):
+        part = samples[i:i + BLOCK]
+        step = min(256, max(1, -(-max(max(part), -min(part)) // 127)))
+        out.append(step - 1)
+        for s in part:
+            out.append(max(-128, min(127, round(s / step))) & 255)
+        out.extend(bytes(BLOCK - len(part)))
+    return out
+
+
+class Recorder:
+    """Stands in for the game's AudioEngine while its loading steps run."""
+
+    def __init__(self):
+        self.sounds, self.music = {}, {}
+
+    def add_sound(self, name, samples, bus="sfx", gap=0.03):
+        self.sounds[name] = (samples, bus, gap)
+
+    def add_music(self, name, path):
+        self.music[name] = path
+
+
+def bake_sound():
+    """The game's own synthesizer makes the sounds (kept in game/cache after the first time)."""
+    rec = Recorder()
+    for _label, fn in sound_steps(rec):
+        fn()
+    index, data = {"sounds": {}, "music": {}}, bytearray()
+    for name, (samples, bus, gap) in rec.sounds.items():
+        index["sounds"][name] = [len(data), len(samples), bus, gap]
+        data += pack(samples)
+    (SITE / "sounds.bin").write_bytes(data)
+    for name in TRACKS:
+        samples = read_wav(rec.music[name])
+        index["music"][name] = len(samples)
+        (SITE / ("music_%s.bin" % name)).write_bytes(pack(samples))
+    print("  %d sounds, %d music tracks" % (len(rec.sounds), len(TRACKS)))
+    return index
+
+
 def bake():
     assets = Assets()
     steps = assets.build_steps()
@@ -103,6 +156,7 @@ def bake():
     for n in SCENES:
         b = paint_scene(n)
         out["scenes"][n] = sheets.add_whole(b.w, b.h, b.data)
+    out["audio"] = bake_sound()
     out["pictures"], out["sheets"] = sheets.pictures, sheets.files
     (SITE / "manifest.json").write_text(json.dumps(out, separators=(",", ":")), encoding="utf-8")
 
@@ -117,7 +171,7 @@ def main():
             z.write(p, p.relative_to(GAME).as_posix())
         for name in ("tkweb.py", "web_main.py"):
             z.write(WEB / name, name)
-    for name in ("index.html", "tkcanvas.js", "main.js"):
+    for name in ("index.html", "tkcanvas.js", "audio.js", "main.js"):
         shutil.copy(WEB / name, SITE / name)
     size = sum(p.stat().st_size for p in SITE.iterdir())
     (SITE / ".nojekyll").write_text("")         # GitHub Pages: serve the files as they are

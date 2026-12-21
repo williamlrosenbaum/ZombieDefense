@@ -1,10 +1,13 @@
 // Loads Python (Pyodide) and the game, feeds it keys and mouse, and runs the frame loop.
 import { TkCanvas } from "./tkcanvas.js";
+import { GameAudio } from "./audio.js";
 
 const PYODIDE = "https://cdn.jsdelivr.net/pyodide/v0.29.0/full/";
 const $ = (id) => document.getElementById(id);
 const el = $("game"), status = $("status"), perf = $("perf"), cover = $("cover"), play = $("play");
 const tk = new TkCanvas(el);
+const audio = new GameAudio(new URLSearchParams(location.search).has("mute"));
+const SAVES = "zombie-defense/";        // where scores and options live in localStorage
 const t0 = performance.now();
 const marks = {};
 const mark = (name) => { marks[name] = Math.round(performance.now() - t0); };
@@ -27,6 +30,13 @@ const bridge = {
     try { tk.addPixels(id, w, h, buf.data, scale); } finally { buf.release(); }
   },
   error: fail,
+  sfx: (name, volume) => audio.sfx(name, volume),
+  musicPlay: (name, loop) => audio.musicPlay(name, loop),
+  musicStop: (name) => audio.musicStop(name),
+  musicVolume: (name, level) => audio.musicVolume(name, level),
+  // some browsers block storage (private windows): then scores just last until the page closes
+  load(name) { try { return localStorage.getItem(SAVES + name) ?? ""; } catch { return ""; } },
+  save(name, text) { try { localStorage.setItem(SAVES + name, text); } catch { /* not kept */ } },
 };
 
 // ---------------------------------------------------------------- keys and mouse
@@ -98,6 +108,7 @@ async function loadSheets() {
   m.pictures.forEach(([s, x, y, w, h, scale], i) =>
     tk.addSheetImage(i + 1, sheets[s], x, y, w, h, scale));
   mark("pictures");
+  audio.load(m.audio);
   return text;
 }
 
@@ -117,13 +128,14 @@ async function boot() {
   web.start(bridge, await manifest);
   mark("ready");
   tk.draw();
-  window.zd = { py, web, tkweb, tk, marks };
+  window.zd = { py, web, tkweb, tk, audio, marks };
   listen(tkweb.event);
   status.textContent = "Ready.";
   play.hidden = false;
   play.focus();
   play.onclick = () => {
     cover.hidden = true;
+    audio.unlock();
     el.focus();
     loop(tkweb.pump, web.stats);
   };
