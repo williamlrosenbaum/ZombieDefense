@@ -5,11 +5,16 @@
 
 It reads the game from game/, draws every sprite once with the game's own art code, packs
 them into picture sheets, and copies the game's Python files and the web page. docs/ is
-plain static files.
+plain static files, including Python itself (Pyodide), so the page needs nothing from
+other sites. The first build downloads Pyodide once into .cache/.
 """
+import hashlib
+import io
 import json
 import shutil
 import sys
+import tarfile
+import urllib.request
 import zipfile
 from pathlib import Path
 
@@ -38,6 +43,13 @@ from zombie_defense.game.tilemap import GameMap                 # noqa: E402
 SCENES = ["title", "card0", "card1", "card2", "victory", "gameover"]     # what Arcade shows
 # what Arcade plays, in the order it is downloaded
 TRACKS = ["menu", "build", "combat1", "combat2", "danger", "boss", "combat3", "gameover"]
+
+# Python for the browser. Only its core files are needed: the game uses the standard library.
+PYODIDE = "0.29.0"
+PYODIDE_URL = "https://registry.npmjs.org/pyodide/-/pyodide-%s.tgz" % PYODIDE
+PYODIDE_SHA256 = "52ea0e976b6e8373ef911f21cb3751ea50b03eb423b093fbfa21ffc27e842f01"
+PYODIDE_FILES = ["pyodide.mjs", "pyodide.asm.js", "pyodide.asm.wasm", "python_stdlib.zip",
+                 "pyodide-lock.json"]
 
 
 class Sheets:
@@ -161,6 +173,24 @@ def bake():
     (SITE / "manifest.json").write_text(json.dumps(out, separators=(",", ":")), encoding="utf-8")
 
 
+def copy_pyodide():
+    """Puts Pyodide's core files in docs/pyodide/, downloading the package the first time."""
+    cache = HERE / ".cache" / ("pyodide-%s.tgz" % PYODIDE)
+    if not cache.exists():
+        print("downloading Pyodide %s" % PYODIDE)
+        cache.parent.mkdir(exist_ok=True)
+        with urllib.request.urlopen(PYODIDE_URL) as r:
+            data = r.read()
+        if hashlib.sha256(data).hexdigest() != PYODIDE_SHA256:
+            sys.exit("the Pyodide download does not match its checksum")
+        cache.write_bytes(data)
+    out = SITE / "pyodide"
+    out.mkdir()
+    with tarfile.open(fileobj=io.BytesIO(cache.read_bytes())) as tar:
+        for name in PYODIDE_FILES:
+            (out / name).write_bytes(tar.extractfile("package/" + name).read())
+
+
 def main():
     if SITE.exists():
         shutil.rmtree(SITE)
@@ -173,9 +203,10 @@ def main():
             z.write(WEB / name, name)
     for name in ("index.html", "tkcanvas.js", "audio.js", "main.js"):
         shutil.copy(WEB / name, SITE / name)
-    size = sum(p.stat().st_size for p in SITE.iterdir())
+    copy_pyodide()
+    size = sum(p.stat().st_size for p in SITE.rglob("*") if p.is_file())
     (SITE / ".nojekyll").write_text("")         # GitHub Pages: serve the files as they are
-    print("docs/ ready: %d files, %.1f MB" % (len(list(SITE.iterdir())), size / 1e6))
+    print("docs/ ready: %d files, %.1f MB" % (len([p for p in SITE.rglob("*") if p.is_file()]), size / 1e6))
 
 
 if __name__ == "__main__":

@@ -23,11 +23,21 @@
   button[hidden] { display: none; }
   #error { color: #ff9a8a; white-space: pre-wrap; text-align: left; font-size: 12px;
     max-height: 40vh; overflow: auto; }
+  a { color: #e0b050; }
+  #home { font-size: 13px; }
+  #corner { position: fixed; left: 12px; top: 8px; font-size: 13px; text-decoration: none; opacity: .7; }
+  #corner:hover, #corner:focus-visible { opacity: 1; }
+  /* only when the window is wide enough that the corner link sits beside the game */
+  @media not ((min-width: 1300px) and (min-aspect-ratio: 3/2)) { #corner { display: none; } }
+  #computer { display: grid; gap: 10px; justify-items: center; color: #ffd27a; }
+  #computer[hidden] { display: none; }
+  #anyway { font-size: 13px; padding: 6px 14px; background: #3a3f50; color: #c8d0e0; }
   #perf { position: absolute; left: 6px; bottom: 4px; font-size: 11px; color: #b8ffb0;
     background: #000a; padding: 1px 6px; pointer-events: none; }
 </style>
 </head>
 <body>
+<a id="corner" href="https://williamlrosenbaum.com/">&larr; williamlrosenbaum.com</a>
 <div id="stage">
   <canvas id="game" width="1024" height="768" tabindex="0" aria-label="Zombie Defense game"></canvas>
   <div id="perf" hidden></div>
@@ -37,8 +47,13 @@
     <p id="status" role="status">Loading...</p>
     <p>WASD move &middot; mouse aim &middot; left click shoot &middot; R reload &middot; F knife<br>
        hold E on a yellow pad to build &middot; B in camp for the shop &middot; Esc pause</p>
+    <div id="computer" hidden>
+      <p>This game needs a keyboard and mouse. Open this page on a computer to play.</p>
+      <button id="anyway">Load it anyway</button>
+    </div>
     <button id="play" hidden>Play</button>
     <div id="error"></div>
+    <p id="home"><a href="https://williamlrosenbaum.com/">&larr; Back to williamlrosenbaum.com</a></p>
   </div>
 </div>
 <script type="module" src="main.js"></script>

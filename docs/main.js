@@ -2,7 +2,8 @@
 import { TkCanvas } from "./tkcanvas.js";
 import { GameAudio } from "./audio.js";
 
-const PYODIDE = "https://cdn.jsdelivr.net/pyodide/v0.29.0/full/";
+// Python (Pyodide) is served from this site's own pyodide/ folder, put there by build.py
+const PYODIDE = new URL("pyodide/", import.meta.url).href;
 const $ = (id) => document.getElementById(id);
 const el = $("game"), status = $("status"), perf = $("perf"), cover = $("cover"), play = $("play");
 const tk = new TkCanvas(el);
@@ -117,7 +118,7 @@ async function loadSheets() {
 async function boot() {
   const manifest = loadSheets();
   const zip = fetch("game.zip").then((r) => r.arrayBuffer());
-  status.textContent = "Loading Python (about 10 MB the first time)...";
+  status.textContent = "Loading Python (about 12 MB the first time)...";
   const { loadPyodide } = await import(PYODIDE + "pyodide.mjs");
   const py = await loadPyodide({ indexURL: PYODIDE });
   mark("python");
@@ -143,4 +144,14 @@ async function boot() {
   };
 }
 
-boot().catch((e) => fail(String(e.stack || e)));
+// Phones and tablets have no keyboard and mouse: say so instead of downloading the game,
+// with a button for anyone who wants to try anyway (a tablet with a keyboard, say).
+const start = () => boot().catch((e) => fail(String(e.stack || e)));
+const touchOnly = matchMedia("(pointer: coarse)").matches && !matchMedia("(any-pointer: fine)").matches;
+if (touchOnly) {
+  status.textContent = "";
+  $("computer").hidden = false;
+  $("anyway").onclick = () => { $("computer").hidden = true; start(); };
+} else {
+  start();
+}

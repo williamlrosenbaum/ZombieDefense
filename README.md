@@ -14,7 +14,9 @@ python -m http.server 8123 --bind 127.0.0.1 --directory docs
 
 Then open http://localhost:8123. `docs/` is plain static files, so any web server can host
 it, including GitHub Pages (Settings > Pages > Deploy from a branch > `main`, `/docs`).
-Visitors also download Python itself (Pyodide) from the jsDelivr CDN.
+Python itself (Pyodide's core files) is in `docs/pyodide/`, so the page loads nothing from
+other sites. The server must send `.mjs` files as JavaScript; nginx's default list leaves `.mjs` out.
+On phones and tablets with no mouse, the page asks visitors to play on a computer instead.
 
 ## Play the full desktop game
 
@@ -35,7 +37,7 @@ Python 3.8+ with Tk 8.6+. The first launch takes a little longer while it makes 
 | `web/web_main.py` | Starts Arcade, connects sound and saving; also holds `Bench`, the speed test |
 | `web/web_manual.py` | The demo's own manual pages, tips and pause note |
 | `web/main.js`, `web/index.html` | The page: loading, keys and mouse, frame loop |
-| `build.py` | Bakes the sprites into picture sheets, packs the sounds, and writes `docs/` |
+| `build.py` | Bakes the sprites into picture sheets, packs the sounds, adds Pyodide, and writes `docs/` |
 
 After changing anything in `game/` or `web/`, run `python build.py`.
 Add `?mute` to the address to test without sound, or `?perf` to see how long each frame takes.
