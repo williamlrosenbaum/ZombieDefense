@@ -1,0 +1,8 @@
+__pycache__/
+*.pyc
+# made when the desktop game in game/ is run
+game/cache/
+game/saves/
+game/screenshots/
+*.log
+story_lines_problems.txt

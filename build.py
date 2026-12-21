@@ -1,0 +1,128 @@
+"""Builds docs/ : everything a web server needs to host the browser version.
+(It is called docs/ because that is the folder name GitHub Pages can publish.)
+
+    python build.py
+
+It reads the game from game/, draws every sprite once with the game's own art code, packs
+them into picture sheets, and copies the game's Python files and the web page. docs/ is
+plain static files.
+"""
+import json
+import shutil
+import sys
+import zipfile
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+GAME = HERE / "game"
+WEB, SITE = HERE / "web", HERE / "docs"
+SHEET = 2048
+sys.dont_write_bytecode = True
+sys.path[:0] = [str(WEB), str(GAME)]
+
+import tkweb                                                    # noqa: E402
+sys.modules["tkinter"] = tkweb
+from zombie_defense import config as C                          # noqa: E402
+from zombie_defense.engine.pixels import PixelBuffer, encode_png  # noqa: E402
+
+PixelBuffer.to_photo = lambda self, scale=C.SCALE: tkweb.PhotoImage(self.w, self.h, self.data, scale)
+
+from zombie_defense.content.art_scenes import paint_scene       # noqa: E402
+from zombie_defense.content.art_tiles import MapRenderer        # noqa: E402
+from zombie_defense.content.assets import Assets                # noqa: E402
+from zombie_defense.content.maps import MAPS                    # noqa: E402
+from zombie_defense.game.tilemap import GameMap                 # noqa: E402
+
+SCENES = ["title", "card0", "card1", "card2", "victory", "gameover"]     # what Arcade shows
+
+
+class Sheets:
+    """Packs pictures into sheets in rows, and remembers where each one went."""
+
+    def __init__(self):
+        self.pictures = []          # [sheet, x, y, w, h, scale] per picture
+        self.files = []
+        self.seen = {}
+
+    def add_all(self, photos):
+        """-> index of each photo. Same-looking pictures are stored once."""
+        todo = {}
+        for p in photos:
+            key = (p.w, p.h, p.scale, p.rgba)
+            if key not in self.seen and key not in todo:
+                todo[key] = p
+        x = y = row = 0
+        data, used = bytearray(SHEET * SHEET * 4), 0
+        for key, p in sorted(todo.items(), key=lambda kv: (-kv[1].h, -kv[1].w)):
+            if x + p.w > SHEET:
+                x, y, row = 0, y + row, 0
+            if y + p.h > SHEET:
+                self.write(SHEET, used, data)
+                data, used, x, y, row = bytearray(SHEET * SHEET * 4), 0, 0, 0, 0
+            for r in range(p.h):
+                i = ((y + r) * SHEET + x) * 4
+                data[i:i + p.w * 4] = p.rgba[r * p.w * 4:(r + 1) * p.w * 4]
+            self.seen[key] = len(self.pictures)
+            self.pictures.append([len(self.files), x, y, p.w, p.h, p.scale])
+            x, row, used = x + p.w, max(row, p.h), max(used, y + p.h)
+        if used:
+            self.write(SHEET, used, data)
+        return [self.seen[(p.w, p.h, p.scale, p.rgba)] for p in photos]
+
+    def add_whole(self, w, h, rgba, scale=C.SCALE):
+        self.pictures.append([len(self.files), 0, 0, w, h, scale])
+        self.write(w, h, rgba)
+        return len(self.pictures) - 1
+
+    def write(self, w, h, data):
+        name = "sheet%d.png" % len(self.files)
+        (SITE / name).write_bytes(encode_png(w, h, data[:w * h * 4]))
+        self.files.append(name)
+
+
+def bake():
+    assets = Assets()
+    steps = assets.build_steps()
+    for i, (_label, fn) in enumerate(steps):
+        fn()
+        if i % 40 == 0:
+            print("  sprites %d/%d" % (i, len(steps)))
+    sheets = Sheets()
+    names = list(assets.images)
+    ids = sheets.add_all([assets.images[n] for n in names]
+                         + [p for v in assets.rotated.values() for p in v])
+    out = {"images": dict(zip(names, ids)), "rotated": {}, "maps": {}, "scenes": {}}
+    k = len(names)
+    for n, v in assets.rotated.items():
+        out["rotated"][n] = ids[k:k + len(v)]
+        k += len(v)
+    for m in MAPS:
+        print("  map", m.name)
+        b = MapRenderer(GameMap(m)).render()
+        out["maps"][m.index] = sheets.add_whole(b.w, b.h, b.data)
+    for n in SCENES:
+        b = paint_scene(n)
+        out["scenes"][n] = sheets.add_whole(b.w, b.h, b.data)
+    out["pictures"], out["sheets"] = sheets.pictures, sheets.files
+    (SITE / "manifest.json").write_text(json.dumps(out, separators=(",", ":")), encoding="utf-8")
+
+
+def main():
+    if SITE.exists():
+        shutil.rmtree(SITE)
+    SITE.mkdir()
+    bake()
+    with zipfile.ZipFile(SITE / "game.zip", "w", zipfile.ZIP_DEFLATED) as z:
+        for p in sorted((GAME / "zombie_defense").rglob("*.py")):
+            z.write(p, p.relative_to(GAME).as_posix())
+        for name in ("tkweb.py", "web_main.py"):
+            z.write(WEB / name, name)
+    for name in ("index.html", "tkcanvas.js", "main.js"):
+        shutil.copy(WEB / name, SITE / name)
+    size = sum(p.stat().st_size for p in SITE.iterdir())
+    (SITE / ".nojekyll").write_text("")         # GitHub Pages: serve the files as they are
+    print("docs/ ready: %d files, %.1f MB" % (len(list(SITE.iterdir())), size / 1e6))
+
+
+if __name__ == "__main__":
+    main()

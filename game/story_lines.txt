@@ -1,0 +1,169 @@
+# ZOMBIE DEFENSE - STORY LINES
+#
+# Every line of the story is in this file. Change the words, save the file,
+# and start the game again to see them.
+#
+# HOW IT WORKS
+# - Each [SECTION] is one picture of a cutscene, or one thing Ranger Kate says.
+#   Don't change the words inside the [ ] brackets: that is how the game finds them.
+#   (The part after " - " is only a note for you and can say anything.)
+# - Each line under a section is one caption (or one radio message) on the screen.
+#   Add lines to add captions, delete lines to remove them.
+# - Lines starting with # are notes and are ignored.
+# - Everything shows in capital letters, whatever you type.
+#
+# HOW LONG CAN A LINE BE?
+# - Cutscene captions: about 100 letters fits on two lines.
+# - Kate's radio messages: about 75 letters fits her box. Longer ones are split
+#   into two messages.
+# - Victory screen lines: about 60 letters (two rows), or they run into the menu.
+#
+# KATE
+# - On the Meadow she only comes on the air on her first wave line ([KATE MEADOW
+#   WAVE 4]). Change that number to make her come in earlier or later.
+# - You can add a line on any wave, e.g. [KATE FOREST WAVE 6].
+# - Leave a Kate section empty and she says nothing then.
+# - In the Wasteland her radio is dead (her station was overrun at the end of the
+#   Forest), so she has no Wasteland lines. She comes back in the ending.
+#
+# If something goes wrong, the game uses its built-in line instead and writes
+# what it didn't understand into story_lines_problems.txt.
+# To get all the original lines back, delete this file: the game writes a new one.
+
+# ============================================================
+# THE INTRO
+# ============================================================
+[INTRO 1 - the cities burn]
+WHEN THE DEAD ROSE, THE CITIES FELL IN A MATTER OF WEEKS.
+I TOOK WHAT I COULD CARRY AND HEADED FOR THE HILLS.
+
+[INTRO 2 - the camp at dusk]
+ON THE THIRD DAY I FOUND A QUIET MEADOW, MILES FROM ANY TOWN.
+I PITCHED MY TENT, BUILT A FIRE AND STACKED SANDBAGS. JUST IN CASE.
+
+[INTRO 3 - asleep by the fire]
+FOR THE FIRST TIME IN WEEKS, I FELT SAFE ENOUGH TO SLEEP.
+
+[INTRO 4 - waking up - the music turns scary on the 2nd line]
+I WOKE IN THE DARK. THE FIRE WAS NEARLY OUT.
+SOMETHING WAS MOVING ON THE OLD ROAD. A LOT OF SOMETHINGS.
+
+[INTRO 5 - the horde comes]
+THE CAMP WAS NOT AS SAFE AS I THOUGHT.
+THEY WERE COMING. AND I WAS NOT GOING TO RUN.
+
+
+# ============================================================
+# BETWEEN THE MAPS
+# ============================================================
+[TRIP TO THE FOREST 1]
+BY MORNING THE MEADOW WAS QUIET. THE CAMP WAS IN PIECES, BUT I WAS ALIVE.
+KATE SAID THERE WAS AN OLD RANGER CAMP UP IN THE FOREST. I PACKED WHAT WAS LEFT.
+
+[TRIP TO THE FOREST 2]
+I GOT THERE AT SUNSET. HIGH ON THE RIDGE, KATE'S RADIO TOWER BLINKED RED.
+THE TREES WERE TOO QUIET. I LIT A FIRE AND GOT TO WORK.
+
+[TRIP TO THE FOREST TITLE CARD - big title, then the caption under it]
+NIGHT TWO
+THE FOREST
+
+[TRIP TO THE WASTELAND 1]
+THE FOREST HELD, BARELY. THEN KATE'S RADIO WENT DEAD.
+HER LAST WORDS: GET TO THE JUNCTION. SO I FOLLOWED THE DEAD HIGHWAY.
+
+[TRIP TO THE WASTELAND 2]
+BY DUSK I REACHED THE JUNCTION, WHERE TWO ROADS MEET. THE RADIO WAS STILL SILENT.
+DUST WAS RISING ON BOTH HORIZONS. THIS TIME I WAS ON MY OWN.
+
+[TRIP TO THE WASTELAND TITLE CARD - big title, then the caption under it]
+THE LAST NIGHT
+THE WASTELAND
+
+
+# ============================================================
+# THE ENDING
+# ============================================================
+[ENDING 1 - sunrise at the junction]
+THE SUN CAME UP OVER THE JUNCTION.
+ONE BY ONE, THE DEAD STOPPED COMING.
+I HADN'T HEARD KATE'S VOICE SINCE THE FOREST.
+
+[ENDING 2 - the helicopter]
+THEN I HEARD IT. ROTORS, COMING OUT OF THE SUNRISE.
+SHE HAD MADE IT. KATE HAD KEPT HER PROMISE.
+
+[ENDING 3 - rescued]
+THREE NIGHTS. THREE CAMPS. I HELD EVERY ONE OF THEM.
+THE NIGHT IS OVER.
+
+[ENDING TITLE CARD - big title, then the caption under it]
+THE END
+THANK YOU FOR PLAYING.
+
+
+# ============================================================
+# RANGER KATE ON THE RADIO
+# ============================================================
+[KATE MEADOW WAVE 4 - her first words]
+...ANYONE OUT THERE? THIS IS RANGER KATE, UP AT RIDGE STATION.
+I'VE BEEN WATCHING YOUR FIRE FROM THE RIDGE. YOU FIGHT WELL.
+THEY DROP COINS. PRESS B IN CAMP TO BUY BETTER GUNS.
+
+[KATE MEADOW WAVE 5]
+KEEP AN EYE ON YOUR DEFENSES - THEY BREAK.
+
+[KATE MEADOW WAVE 7]
+LAST WAVE BEFORE DAWN. HOLD ON!
+
+[KATE MEADOW BOSS - when the boss shows up]
+SOMETHING HUGE IS ON THE ROAD. SHOOT THE GLOWING WEAK SPOT!
+
+[KATE FOREST START - when the night starts]
+YOU MADE IT TO THE OLD RANGER CAMP. GOOD.
+THE TREES HIDE THEM UNTIL THEY'RE CLOSE. STAY SHARP TONIGHT.
+
+[KATE FOREST WAVE 3]
+RUNNERS ARE FAST. DON'T LET THEM SLIP PAST YOUR TRAPS.
+
+[KATE FOREST WAVE 8]
+SOME OF THEM ARE CLIMBING THE RIDGE TOWARD MY STATION.
+DON'T WORRY ABOUT ME. TWO MORE WAVES - YOU'VE GOT THIS.
+
+[KATE FOREST WAVE 10]
+LAST WAVE! THE SUN IS ALMOST UP.
+
+[KATE FOREST BOSS - when the boss shows up]
+ANOTHER BIG ONE. SAME TRICK - AIM FOR THE WEAK SPOT.
+
+[KATE FOREST TUNNEL - when the ground starts shaking]
+WAIT... THE GROUND IS SHAKING. THEY'RE DIGGING UNDER YOU!
+
+[KATE FOREST QUEEN - when the Brood Queen shows up]
+THAT'S A BROOD QUEEN! SHOOT HER ORBS DOWN OR HIDE BEHIND A WALL.
+
+[KATE YOU ARE DOWN - one of these, picked at random]
+YOU'RE DOWN! HANG ON, YOU'LL BE BACK ON YOUR FEET SOON.
+GRAB YOUR DROPPED COINS BEFORE THEY'RE GONE!
+GET UP! THAT CAMP WON'T HOLD ITSELF.
+
+[KATE CAMP IN DANGER - one of these, picked at random]
+YOUR CAMP WON'T TAKE MUCH MORE! REPAIR IT IN THE SHOP.
+THEY'RE TEARING THE CAMP APART! HIT THE ONES AT THE TENTS!
+
+[KATE BACK ON THE AIR - when you load a saved game]
+YOU'RE BACK ON THE AIR. KEEP THAT CAMP STANDING.
+
+
+# ============================================================
+# VICTORY SCREENS
+# ============================================================
+[VICTORY MEADOW - on the victory screen]
+KATE: HEAD FOR THE FOREST. THERE'S AN OLD RANGER CAMP UP THERE.
+
+[VICTORY FOREST - on the victory screen]
+KATE: THEY'RE AT MY DOOR! GET TO THE JUNCTION. I'LL FIND Y-
+
+[VICTORY WASTELAND - on the victory screen]
+KATE: YOU'RE COMING HOME.
+

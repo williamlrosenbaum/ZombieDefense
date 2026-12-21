@@ -1,0 +1,132 @@
+// Loads Python (Pyodide) and the game, feeds it keys and mouse, and runs the frame loop.
+import { TkCanvas } from "./tkcanvas.js";
+
+const PYODIDE = "https://cdn.jsdelivr.net/pyodide/v0.29.0/full/";
+const $ = (id) => document.getElementById(id);
+const el = $("game"), status = $("status"), perf = $("perf"), cover = $("cover"), play = $("play");
+const tk = new TkCanvas(el);
+const t0 = performance.now();
+const marks = {};
+const mark = (name) => { marks[name] = Math.round(performance.now() - t0); };
+
+function fail(text) {
+  status.textContent = "The game hit an error.";
+  $("error").textContent = text;
+  play.hidden = true;
+  cover.hidden = false;
+}
+
+// ---------------------------------------------------------------- what Python calls
+const bridge = {
+  flush(ops) {
+    const buf = ops.getBuffer("f64");
+    try { tk.apply(buf.data); } finally { buf.release(); }
+  },
+  image(id, w, h, data, scale) {
+    const buf = data.getBuffer("u8");
+    try { tk.addPixels(id, w, h, buf.data, scale); } finally { buf.release(); }
+  },
+  error: fail,
+};
+
+// ---------------------------------------------------------------- keys and mouse
+const KEYS = { Enter: "Return", Escape: "Escape", " ": "space", ArrowUp: "Up", ArrowDown: "Down",
+  ArrowLeft: "Left", ArrowRight: "Right", Delete: "Delete", Backspace: "BackSpace", Tab: "Tab" };
+
+function listen(event) {
+  const send = event.callKwargs ? (...a) => event(...a) : event;
+  const keysym = (e) => (e.code === "NumpadEnter" ? "KP_Enter" : KEYS[e.key] ?? e.key);
+  const at = (e) => {
+    const r = el.getBoundingClientRect();
+    return [Math.round((e.clientX - r.left) * 1024 / r.width),
+      Math.round((e.clientY - r.top) * 768 / r.height)];
+  };
+  el.addEventListener("keydown", (e) => {
+    if (e.ctrlKey || e.metaKey || e.altKey || /^F\d+$/.test(e.key)) return;
+    e.preventDefault();
+    send("<KeyPress>", keysym(e));
+  });
+  el.addEventListener("keyup", (e) => send("<KeyRelease>", keysym(e)));
+  el.addEventListener("blur", () => send("<FocusOut>"));
+  el.addEventListener("contextmenu", (e) => e.preventDefault());
+  el.addEventListener("pointermove", (e) => send("<Motion>", "", ...at(e)));
+  el.addEventListener("pointerdown", (e) => {
+    e.preventDefault();
+    el.focus();
+    el.setPointerCapture(e.pointerId);
+    send("<ButtonPress>", "", ...at(e), e.button + 1);
+  });
+  el.addEventListener("pointerup", (e) => send("<ButtonRelease>", "", ...at(e), e.button + 1));
+  el.addEventListener("wheel", (e) => {
+    e.preventDefault();
+    send("<MouseWheel>", "", 0, 0, 0, -e.deltaY);
+  }, { passive: false });
+}
+
+// ---------------------------------------------------------------- the frame loop
+function loop(pump, stats) {
+  let last = 0, shownAt = 0, frames = 0, py = 0, paint = 0;
+  perf.hidden = false;
+  const frame = (now) => {
+    requestAnimationFrame(frame);
+    if (now - last < 12) return;        // screens faster than 60-80 Hz: skip the extras
+    last = now;
+    py += pump();
+    const a = performance.now();
+    tk.draw();
+    paint += performance.now() - a;
+    frames++;
+    if (now - shownAt >= 1000) {
+      const [scene, zombies, kills] = stats().split("|");
+      window.zdPerf = { fps: Math.round(frames * 1000 / (now - shownAt)), python: py / frames,
+        paint: paint / frames, scene, zombies: +zombies, kills: +kills, items: tk.items.size };
+      const p = window.zdPerf;
+      perf.textContent = `${p.fps} fps | python ${p.python.toFixed(1)} ms | paint `
+        + `${p.paint.toFixed(1)} ms | ${p.zombies} zombies`;
+      shownAt = now; frames = 0; py = 0; paint = 0;
+    }
+  };
+  requestAnimationFrame(frame);
+}
+
+// ---------------------------------------------------------------- loading
+async function loadSheets() {
+  const text = await (await fetch("manifest.json")).text();
+  const m = JSON.parse(text);
+  const sheets = await Promise.all(m.sheets.map(async (name) =>
+    createImageBitmap(await (await fetch(name)).blob())));
+  m.pictures.forEach(([s, x, y, w, h, scale], i) =>
+    tk.addSheetImage(i + 1, sheets[s], x, y, w, h, scale));
+  mark("pictures");
+  return text;
+}
+
+async function boot() {
+  const manifest = loadSheets();
+  const zip = fetch("game.zip").then((r) => r.arrayBuffer());
+  status.textContent = "Loading Python (about 10 MB the first time)...";
+  const { loadPyodide } = await import(PYODIDE + "pyodide.mjs");
+  const py = await loadPyodide({ indexURL: PYODIDE });
+  mark("python");
+  status.textContent = "Starting the game...";
+  py.FS.mkdirTree("/game");
+  py.unpackArchive(await zip, "zip", { extractDir: "/game" });
+  py.runPython("import sys; sys.path.insert(0, '/game')");
+  const web = py.pyimport("web_main"), tkweb = py.pyimport("tkweb");
+  mark("imports");
+  web.start(bridge, await manifest);
+  mark("ready");
+  tk.draw();
+  window.zd = { py, web, tkweb, tk, marks };
+  listen(tkweb.event);
+  status.textContent = "Ready.";
+  play.hidden = false;
+  play.focus();
+  play.onclick = () => {
+    cover.hidden = true;
+    el.focus();
+    loop(tkweb.pump, web.stats);
+  };
+}
+
+boot().catch((e) => fail(String(e.stack || e)));

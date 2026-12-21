@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Zombie Defense - Arcade (browser prototype)</title>
+<link rel="icon" href="data:,">
+<style>
+  html, body { margin: 0; height: 100%; background: #07080e; color: #c8d0e0;
+    font: 15px/1.5 ui-monospace, Consolas, Menlo, monospace; }
+  body { display: grid; place-items: center; overflow: hidden; }
+  #stage { position: relative; width: min(100vw, 133.333vh, 1024px); aspect-ratio: 4 / 3; }
+  canvas { width: 100%; height: 100%; display: block; image-rendering: pixelated; cursor: crosshair;
+    outline: none; background: #000; }
+  #cover { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center;
+    gap: 14px; text-align: center; background: #07080eee; padding: 16px; box-sizing: border-box; }
+  #cover[hidden] { display: none; }
+  h1 { margin: 0; font-size: 34px; color: #8fd86a; letter-spacing: 2px; }
+  p { margin: 0; max-width: 60ch; }
+  button { font: inherit; font-weight: bold; font-size: 18px; padding: 10px 26px; color: #1a1206;
+    background: #e0b050; border: 0; cursor: pointer; }
+  button:hover, button:focus-visible { background: #ffd27a; }
+  button[hidden] { display: none; }
+  #error { color: #ff9a8a; white-space: pre-wrap; text-align: left; font-size: 12px;
+    max-height: 40vh; overflow: auto; }
+  #perf { position: absolute; left: 6px; bottom: 4px; font-size: 11px; color: #b8ffb0;
+    background: #000a; padding: 1px 6px; pointer-events: none; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <canvas id="game" width="1024" height="768" tabindex="0" aria-label="Zombie Defense game"></canvas>
+  <div id="perf" hidden></div>
+  <div id="cover">
+    <h1>ZOMBIE DEFENSE</h1>
+    <p id="status" role="status">Loading...</p>
+    <p>WASD move &middot; mouse aim &middot; left click shoot &middot; R reload &middot; F knife<br>
+       hold E on a yellow pad to build &middot; B in camp for the shop &middot; Esc pause</p>
+    <button id="play" hidden>Play Arcade</button>
+    <div id="error"></div>
+  </div>
+</div>
+<script type="module" src="main.js"></script>
+</body>
+</html>
