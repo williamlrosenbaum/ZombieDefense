@@ -32,6 +32,11 @@ from zombie_defense.scenes.arcade import ArcadeSelectScene      # noqa: E402
 from zombie_defense.scenes.gameplay import GameplayScene        # noqa: E402
 
 
+# the words at the top of the map select, wherever it is opened from
+ArcadeSelectScene.heading, ArcadeSelectScene.heading_size = "ZOMBIE DEFENSE", 7
+ArcadeSelectScene.tagline = "DEMO VERSION OF ZOMBIE DEFENSE BUILT FOR THE WEB."
+
+
 class WebTitle(ArcadeSelectScene):
     """The Arcade map select is the first screen: there is nothing behind it to go back to."""
 

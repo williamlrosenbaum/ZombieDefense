@@ -12,16 +12,17 @@ class ArcadeSelectScene(Scene):
     """Every map is open in arcade mode. Cards show the top three scores."""
 
     music = "menu"
+    heading, heading_size = "ARCADE", 5          # the web demo puts its own words here
+    tagline = "NO WAVES. IT ONLY GETS HARDER. YOUR XP IS YOUR SCORE."
 
     def enter(self):
         from .map_select import CardRow
         tags = self.tags()
         backdrop(self)
         cx = C.SCREEN_W // 2
-        Text(self.canvas, tags, cx, 30, "ARCADE", (150, 190, 255), 5, "n", gradient=True,
-             outline=(0, 0, 0))
-        Text(self.canvas, tags, cx, 96, "NO WAVES. IT ONLY GETS HARDER. YOUR XP IS YOUR SCORE.",
-             C.UI_DIM, 2, "n")
+        Text(self.canvas, tags, cx, 30, self.heading, (150, 190, 255), self.heading_size, "n",
+             gradient=True, outline=(0, 0, 0))
+        Text(self.canvas, tags, cx, 96, self.tagline, C.UI_DIM, 2, "n")
         self.index = 0
         self.cards = CardRow(self, 440)
         w, y = CardRow.W, CardRow.Y
