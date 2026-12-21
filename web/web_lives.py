@@ -11,6 +11,7 @@ from zombie_defense.game.player import Player
 from zombie_defense.scenes import gameplay
 
 LIVES = 3
+SAFE_TIME = 3.0                 # seconds of protection after a respawn
 
 Camp.heal_rate = 0.0
 
@@ -19,12 +20,30 @@ class LivesPlayer(Player):
     def __init__(self, world, x, y):
         super().__init__(world, x, y)
         self.lives = LIVES
+        self.safe_left = 0.0                        # can't be hurt just after respawning
+
+    def hurt(self, amount):
+        if self.safe_left <= 0:
+            super().hurt(amount)
 
     def die(self):
         self.lives -= 1
         super().die()
         if self.lives <= 0:
             self.respawn_left = 999.0               # no way back: the run is ending
+
+    def respawn(self):
+        super().respawn()
+        self.safe_left = SAFE_TIME
+
+    def update(self, dt):
+        self.safe_left = max(0.0, self.safe_left - dt)
+        super().update(dt)
+
+    def render(self):
+        super().render()
+        if self.safe_left > 0 and self.safe_left % 0.24 < 0.1:
+            self.sprite.hide()                      # blinks while protected
 
 
 class LivesHUD(HUD):
