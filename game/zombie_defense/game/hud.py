@@ -262,7 +262,7 @@ class HUD:
         for i, item in enumerate(self.grenade_slots):
             c.itemconfigure(item, image=a.img("grenade" if i < p.grenades else "grenade_dim"))
         if not p.alive_player:
-            self.dead_text.set("YOU ARE DOWN - BACK IN %d" % (int(p.respawn_left) + 1))
+            self.dead_text.set(self.down_text(p))
         else:
             self.dead_text.set("")
         # camp
@@ -332,6 +332,9 @@ class HUD:
         else:
             self.progress.visible(False)
             self.progress_label.set("")
+
+    def down_text(self, p):
+        return "YOU ARE DOWN - BACK IN %d" % (int(p.respawn_left) + 1)
 
     def render_pips(self, wm, t):
         """One marker per wave: cleared waves green, the current one gold (blinking while

@@ -7,6 +7,7 @@ unchanged; the pieces that can't work in a browser are swapped here, before it l
 - loading      -> sprites come ready-made from the sheets that build.py baked
 - title screen -> goes straight to the Arcade map select
 - manual       -> web_manual.py has the demo's own pages, tips and pause note
+- rules        -> web_lives.py: three lives, and no healing in camp
 """
 import json
 import os
@@ -33,8 +34,9 @@ from zombie_defense.engine import save as save_module           # noqa: E402
 from zombie_defense.engine.app import App                       # noqa: E402
 from zombie_defense.engine.audio import AudioEngine, _SilentBackend  # noqa: E402
 from zombie_defense.scenes.arcade import ArcadeSelectScene      # noqa: E402
-from zombie_defense.scenes.gameplay import GameplayScene        # noqa: E402
+import web_lives                                                # noqa: E402,F401
 import web_manual                                               # noqa: E402,F401
+from zombie_defense.scenes.gameplay import GameplayScene        # noqa: E402
 
 
 # the words at the top of the map select, wherever it is opened from
@@ -113,15 +115,20 @@ app_module.AudioEngine = WebAudio
 
 
 # ---------------------------------------------------------------- saving
+def _key(path):
+    """Scores made with three lives are kept apart from the ones made before that rule."""
+    return path.name.replace("highscores", "highscores-lives")
+
+
 def _read(path):
     try:
-        return json.loads(tkweb.bridge.load(path.name) or "null")
+        return json.loads(tkweb.bridge.load(_key(path)) or "null")
     except ValueError:
         return None
 
 
 save_module._read_json = _read
-save_module._write_json = lambda path, data: tkweb.bridge.save(path.name, json.dumps(data))
+save_module._write_json = lambda path, data: tkweb.bridge.save(_key(path), json.dumps(data))
 
 
 app = None
