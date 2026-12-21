@@ -169,7 +169,7 @@ def main():
     with zipfile.ZipFile(SITE / "game.zip", "w", zipfile.ZIP_DEFLATED) as z:
         for p in sorted((GAME / "zombie_defense").rglob("*.py")):
             z.write(p, p.relative_to(GAME).as_posix())
-        for name in ("tkweb.py", "web_main.py"):
+        for name in ("tkweb.py", "web_main.py", "web_manual.py"):
             z.write(WEB / name, name)
     for name in ("index.html", "tkcanvas.js", "audio.js", "main.js"):
         shutil.copy(WEB / name, SITE / name)

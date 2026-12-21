@@ -6,6 +6,7 @@ unchanged; the pieces that can't work in a browser are swapped here, before it l
 - save files   -> high scores and options are kept in the visitor's browser
 - loading      -> sprites come ready-made from the sheets that build.py baked
 - title screen -> goes straight to the Arcade map select
+- manual       -> web_manual.py has the demo's own pages, tips and pause note
 """
 import json
 import os
@@ -33,6 +34,7 @@ from zombie_defense.engine.app import App                       # noqa: E402
 from zombie_defense.engine.audio import AudioEngine, _SilentBackend  # noqa: E402
 from zombie_defense.scenes.arcade import ArcadeSelectScene      # noqa: E402
 from zombie_defense.scenes.gameplay import GameplayScene        # noqa: E402
+import web_manual                                               # noqa: E402,F401
 
 
 # the words at the top of the map select, wherever it is opened from
@@ -138,7 +140,7 @@ def start(bridge, manifest_text):
 
 # ---------------------------------------------------------------- measuring
 def stats():
-    """What the small readout in the corner shows."""
+    """What the ?perf readout shows."""
     w = getattr(app.top, "world", None)
     return "%s|%d|%d" % (app.top.__class__.__name__,
                          sum(1 for z in w.zombies if z.alive) if w else 0,

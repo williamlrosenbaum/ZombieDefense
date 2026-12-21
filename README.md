@@ -33,8 +33,9 @@ Python 3.8+ with Tk 8.6+. The first launch takes a little longer while it makes 
 | `web/tkcanvas.js` | Keeps the canvas items and paints them |
 | `web/audio.js` | Unpacks and plays the sounds and music |
 | `web/web_main.py` | Starts Arcade, connects sound and saving; also holds `Bench`, the speed test |
+| `web/web_manual.py` | The demo's own manual pages, tips and pause note |
 | `web/main.js`, `web/index.html` | The page: loading, keys and mouse, frame loop |
 | `build.py` | Bakes the sprites into picture sheets, packs the sounds, and writes `docs/` |
 
 After changing anything in `game/` or `web/`, run `python build.py`.
-Add `?mute` to the address to test without sound.
+Add `?mute` to the address to test without sound, or `?perf` to see how long each frame takes.

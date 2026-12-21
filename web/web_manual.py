@@ -1,0 +1,129 @@
+"""The words that differ in the web demo: its manual, build tips and pause note. The demo is
+Arcade only, so there is no story, no waves and no ammo to look after. Pages that are the
+same in both versions are taken from the game's own manual."""
+from zombie_defense.game import hud
+from zombie_defense.game.weapons import WEAPON_CLASSES
+from zombie_defense.scenes import manual
+from zombie_defense.scenes.manual import B, D, G, R, W
+from zombie_defense.scenes.pause import PauseScene
+
+_game = dict(manual.PAGES)
+
+
+def _weapons(title):
+    """The game's weapon page, minus the spare ammo numbers (it never runs out here)."""
+    rows = []
+    for icon, lines in _game[title]:
+        cls = WEAPON_CLASSES.get(icon.replace("wicon3_", ""))
+        if cls is not None:
+            pellets = " X%d" % cls.pellets if cls.pellets > 1 else ""
+            lines = lines[:2] + [("MAG %d  DMG %d%s" % (cls.mag_size, cls.damage, pellets), D)]
+        rows.append((icon, lines))
+    return title, rows
+
+
+PAGES = [
+    ("HOW TO PLAY", [
+        ("portrait_player", [
+            ("ZOMBIES FOLLOW THE ROAD TO YOUR CAMP. STOP THEM.", W),
+            ("", W),
+            ("THEY NEVER STOP COMING, AND IT KEEPS GETTING", W),
+            ("HARDER: FASTER, TOUGHER AND MORE OF THEM, WITH", W),
+            ("A BOSS EVERY FEW MINUTES.", W),
+            ("", W),
+            ("SHOOT THEM, GRAB THEIR COINS, AND SPEND THE COINS", G),
+            ("ON TRAPS, TURRETS AND BETTER GUNS.", G),
+            ("", W),
+            ("WHEN THE CAMP FALLS, THE RUN IS OVER.", R),
+            ("", W),
+            ("IF YOU GO DOWN YOU RESPAWN AT CAMP IN 5 SECONDS,", W),
+            ("BUT DROP A QUARTER OF YOUR COINS WHERE YOU FELL.", W),
+            ("RUN BACK WITHIN 30 SECONDS TO PICK THEM UP.", W),
+            ("", W),
+            ("IN THE FOREST AND THE WASTELAND, A TUNNEL BREAKS", R),
+            ("OPEN AFTER A FEW MINUTES. ZOMBIES CLIMB OUT OF IT", R),
+            ("AND SKIP MOST OF THE ROAD.", R),
+        ]),
+    ]),
+    ("YOUR SCORE", [
+        (None, [
+            ("YOUR XP IS YOUR SCORE. EVERY KILL GIVES XP AT ONCE.", G),
+            ("", W),
+            ("WALKER 10   RUNNER 15   CRAWLER 15   SPITTER 20", W),
+            ("BLOATER 30   BOMBER 35   BRUTE 50   RIOT 60", W),
+            ("ABOMINATION 500   BROOD QUEEN 750", W),
+            ("", W),
+            ("ARMOR ADDS HALF AGAIN, AND EVERY ZOMBIE IS WORTH", W),
+            ("MORE THE LONGER YOU LAST.", W),
+            ("", W),
+            ("EVERY 2500 XP A LOOT BOX DROPS AT YOUR FEET.", G),
+            ("", W),
+            ("THE SCORE COUNTS WHEN THE CAMP FALLS. QUITTING", B),
+            ("EARLY DOES NOT SAVE IT. YOUR TOP 5 RUNS ON EACH MAP", B),
+            ("ARE KEPT IN THIS BROWSER.", B),
+        ]),
+    ]),
+    ("CONTROLS", [
+        (None, [
+            ("W A S D / ARROWS ........ MOVE", W),
+            ("MOUSE ................... AIM", W),
+            ("LEFT CLICK .............. SHOOT", W),
+            ("R ....................... RELOAD", W),
+            ("1 ....................... PISTOL", W),
+            ("2 ....................... OTHER WEAPON", W),
+            ("3 ....................... 2ND WEAPON (HOLSTER)", W),
+            ("F / RIGHT CLICK ......... KNIFE", W),
+            ("H ....................... USE A MEDKIT", W),
+            ("G ....................... THROW A GRENADE", W),
+            ("HOLD E .................. BUILD / UPGRADE", W),
+            ("E ....................... PICK UP A WEAPON", W),
+            ("B (IN CAMP) ............. SHOP", W),
+            ("ENTER ................... START THE ZOMBIES EARLY", W),
+            ("ESC ..................... PAUSE AND OPTIONS", W),
+        ]),
+    ]),
+    _weapons("WEAPONS  1/2"),
+    _weapons("WEAPONS  2/2"),
+    ("ZOMBIES  1/2", _game["ZOMBIES  1/2"]),
+    ("ZOMBIES  2/2", _game["ZOMBIES  2/2"][:-1] + [
+        ("armor", [("ARMOR", G), ("THE LONGER YOU LAST, THE MORE ZOMBIES WEAR ARMOR.", W),
+                   ("THE BLUE BAR MUST BREAK FIRST. MORE COINS.", W)]),
+    ]),
+    ("BOSSES", _game["BOSSES"]),
+    ("DEFENSES", _game["DEFENSES"]),
+    ("CAMP AND ITEMS", [
+        ("tent_icon", [("THE CAMP", G), ("STAND IN CAMP TO HEAL. PRESS B THERE TO SHOP FOR", W),
+                       ("GUNS, GRENADES, MEDKITS AND CAMP REPAIRS.", W)]),
+        ("coin_0", [("COINS", G), ("ZOMBIES DROP COINS. WALK OVER THEM BEFORE", W),
+                    ("THEY VANISH.", W)]),
+        ("lootbox3", [("LOOT BOX", G), ("RARE - TOUGH ZOMBIES DROP MORE, BOSSES ALWAYS.", W),
+                      ("WALK OVER IT FOR A RANDOM SHOP ITEM. GUNS ARE RAREST.", W)]),
+        ("bandage", [("HEALTH", G), ("BANDAGES SOMETIMES DROP: +25 HEALTH. BUY UP TO", W),
+                     ("2 MEDKITS IN THE SHOP - PRESS H TO HEAL TO FULL.", W)]),
+        ("grenade", [("GRENADES", G), ("CARRY UP TO 3. G THROWS ONE AT THE CURSOR. BUY", W),
+                     ("THEM IN THE SHOP OR FIND THEM. THEY HURT YOU TOO.", W)]),
+    ]),
+    ("SURVIVAL TIPS", [
+        (None, [
+            ("- BUILD CLAYMORES EARLY. THEY ARE CHEAP AND STRONG.", W),
+            ("- SPARE AMMO NEVER RUNS OUT. RELOAD WHEN IT IS QUIET.", W),
+            ("- CRAWLERS SLIP UNDER TRAPS. HAVE A TURRET READY.", W),
+            ("- RUNNERS COME IN PACKS. DON'T STAND IN THE OPEN.", W),
+            ("- NEVER KNIFE A BLOATER.", W),
+            ("- ZOMBIES COME IN SURGES. USE THE LULLS TO REPAIR.", W),
+            ("- KEEP SOME COINS FOR CAMP REPAIRS.", W),
+            ("- SHOOT BOMBERS IN A CROWD. THE BLAST HITS ZOMBIES TOO.", W),
+            ("- ONCE THE TUNNEL OPENS, GUARD THE TRAIL OUT OF IT.", W),
+        ]),
+    ]),
+]
+
+manual.PAGES[:] = PAGES
+hud.BUILD_TIPS[:] = [
+    "STAND ON A YELLOW PAD AND HOLD E TO BUILD",
+    "PRESS B IN CAMP TO BUY WEAPONS",
+    "STAND IN CAMP TO HEAL",
+    "COINS VANISH AFTER A WHILE - GO GRAB THEM",
+    "PRESS ENTER WHEN YOU ARE READY FOR THE ZOMBIES",
+]
+PauseScene.note = ("QUITTING ENDS THE RUN", "WITHOUT SAVING YOUR SCORE.")

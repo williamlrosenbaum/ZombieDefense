@@ -6,7 +6,9 @@ const PYODIDE = "https://cdn.jsdelivr.net/pyodide/v0.29.0/full/";
 const $ = (id) => document.getElementById(id);
 const el = $("game"), status = $("status"), perf = $("perf"), cover = $("cover"), play = $("play");
 const tk = new TkCanvas(el);
-const audio = new GameAudio(new URLSearchParams(location.search).has("mute"));
+// for testing: ?mute plays in silence, ?perf shows how long each frame takes
+const options = new URLSearchParams(location.search);
+const audio = new GameAudio(options.has("mute"));
 const SAVES = "zombie-defense/";        // where scores and options live in localStorage
 const t0 = performance.now();
 const marks = {};
@@ -76,7 +78,7 @@ function listen(event) {
 // ---------------------------------------------------------------- the frame loop
 function loop(pump, stats) {
   let last = 0, shownAt = 0, frames = 0, py = 0, paint = 0;
-  perf.hidden = false;
+  perf.hidden = !options.has("perf");
   const frame = (now) => {
     requestAnimationFrame(frame);
     if (now - last < 12) return;        // screens faster than 60-80 Hz: skip the extras
