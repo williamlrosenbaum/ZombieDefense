@@ -6,3 +6,4 @@ game/saves/
 game/screenshots/
 *.log
 story_lines_problems.txt
+.cache/
