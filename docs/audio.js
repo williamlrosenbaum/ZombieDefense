@@ -38,7 +38,7 @@ export class GameAudio {
       this.tracks.set(name, { name, level: 0, wanted: false, loop: true, src: null, gain: null,
         data: null });
     }
-    this.get("sounds.bin").then((b) => { this.effects = b; }).catch(console.warn);
+    this.get(index.files.sounds).then((b) => { this.effects = b; }).catch(console.warn);
     (async () => {                      // one at a time, in the order a visitor hears them
       for (const t of this.tracks.values()) await this.fetchTrack(t).catch(console.warn);
     })();
@@ -51,7 +51,7 @@ export class GameAudio {
   }
 
   fetchTrack(t) {
-    t.data ??= this.get(`music_${t.name}.bin`).catch((e) => { t.data = null; throw e; });
+    t.data ??= this.get(this.index.files[t.name]).catch((e) => { t.data = null; throw e; });
     return t.data;
   }
 

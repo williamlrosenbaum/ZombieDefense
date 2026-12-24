@@ -1,6 +1,6 @@
 // Loads Python (Pyodide) and the game, feeds it keys and mouse, and runs the frame loop.
-import { TkCanvas } from "./tkcanvas.js";
-import { GameAudio } from "./audio.js";
+import { TkCanvas } from "./tkcanvas.js?v=8bd58181e7";
+import { GameAudio } from "./audio.js?v=d312895250";
 
 // Python (Pyodide) is served from this site's own pyodide/ folder, put there by build.py
 const PYODIDE = new URL("pyodide/", import.meta.url).href;
@@ -121,7 +121,7 @@ function loop(pump, stats) {
 
 // ---------------------------------------------------------------- loading
 async function loadSheets() {
-  const text = await (await fetch("manifest.json")).text();
+  const text = await (await fetch("manifest.json?v=583ab37edf")).text();
   const m = JSON.parse(text);
   const sheets = await Promise.all(m.sheets.map(async (name) =>
     createImageBitmap(await (await fetch(name)).blob())));
@@ -134,7 +134,7 @@ async function loadSheets() {
 
 async function boot() {
   const manifest = loadSheets();
-  const zip = fetch("game.zip").then((r) => r.arrayBuffer());
+  const zip = fetch("game.zip?v=a1267dd87e").then((r) => r.arrayBuffer());
   status.textContent = "Loading Python (about 12 MB the first time)...";
   const { loadPyodide } = await import(PYODIDE + "pyodide.mjs");
   const py = await loadPyodide({ indexURL: PYODIDE });
