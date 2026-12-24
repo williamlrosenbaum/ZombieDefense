@@ -35,6 +35,13 @@ class CardRow:
                                                 dim_image(120, (0, 0, 0), self.W + 20, self.H + 20)))
         self.frame = self.scene.image(0, 0, select_frame(self.W + 36, self.H + 36))
 
+    def raise_top(self):
+        """Call after changing the card text later on: the same two go back on top."""
+        for item in self.shades:
+            self.scene.canvas.tag_raise(item)
+        if self.shades:
+            self.scene.canvas.tag_raise(self.frame)
+
     def select(self, index):
         for i, item in enumerate(self.shades):
             self.scene.canvas.itemconfigure(item, state="hidden" if i == index else "normal")

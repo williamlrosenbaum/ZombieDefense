@@ -3,13 +3,14 @@ unchanged; the pieces that can't work in a browser are swapped here, before it l
 
 - tkinter      -> tkweb.py
 - sound        -> the game still decides what plays; audio.js plays it
-- save files   -> high scores and options are kept in the visitor's browser
+- save files   -> options and the visitor's own scores are kept in their browser
 - loading      -> sprites come ready-made from the sheets that build.py baked
 - title screen -> goes straight to the Arcade map select
 - manual       -> web_manual.py has the demo's own pages, tips and pause note
 - rules        -> web_lives.py: three lives, and no healing in camp
 - weak spots   -> web_crits.py: a boss's next one comes after 3 hits, not 3 seconds
 - pacing       -> web_waves.py: hidden waves that overlap and build from easy to hard
+- leaderboard  -> web_scores.py: one top 5 per map for all visitors, and the name box
 """
 import json
 import os
@@ -35,11 +36,12 @@ from zombie_defense.engine import app as app_module             # noqa: E402
 from zombie_defense.engine import save as save_module           # noqa: E402
 from zombie_defense.engine.app import App                       # noqa: E402
 from zombie_defense.engine.audio import AudioEngine, _SilentBackend  # noqa: E402
-from zombie_defense.scenes.arcade import ArcadeSelectScene      # noqa: E402
 import web_crits                                                # noqa: E402,F401
 import web_lives                                                # noqa: E402,F401
 import web_manual                                               # noqa: E402,F401
+import web_scores                                               # noqa: E402,F401
 import web_waves                                                # noqa: E402,F401
+from zombie_defense.scenes.arcade import ArcadeSelectScene      # noqa: E402
 from zombie_defense.scenes.gameplay import GameplayScene        # noqa: E402
 
 
@@ -52,7 +54,8 @@ class WebTitle(ArcadeSelectScene):
     """The Arcade map select is the first screen: there is nothing behind it to go back to."""
 
     def update(self, dt):
-        self.input.pressed.discard("escape")
+        if not self.entry:                  # in the name box it means skip
+            self.input.pressed.discard("escape")
         super().update(dt)
 
 
@@ -145,6 +148,7 @@ def start(bridge, manifest_text):
     WebAudio.index = manifest["audio"]
     app = App()
     app.assets = BakedAssets(manifest)
+    app.hooks.append(app.highscores.poll)
     app.run(WebTitle(app))
     tkweb.flush()
 

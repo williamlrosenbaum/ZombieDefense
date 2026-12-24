@@ -20,16 +20,17 @@ class NameEntry:
     MAX = 10
     GRACE = 0.6             # seconds to let go of the fight's keys and mouse before it listens
 
-    def __init__(self, scene, cx, y, name, done):
+    def __init__(self, scene, cx, y, name, done, title="YOU MADE THE LIST! TYPE YOUR NAME",
+                 save="ENTER: SAVE"):
         self.scene, self.done = scene, done
         self.name = name[:self.MAX]
         self.wait = self.GRACE
         self.tag = scene.tag + "name"
         c, tags = scene.canvas, scene.tags(self.tag)
-        Text(c, tags, cx, y, "YOU MADE THE LIST! TYPE YOUR NAME", C.UI_GOLD, 2, "n")
+        Text(c, tags, cx, y, title, C.UI_GOLD, 2, "n")
         scene.rect(cx - 124, y + 32, 248, 46, "#080a18", C.UI_BORDER, 2, self.tag)
         self.text = Text(c, tags, cx - 108, y + 44, "", C.UI_TEXT, 3)
-        self.save = Text(c, tags, cx - 124, y + 98, "ENTER: SAVE", C.UI_GREEN, 2)
+        self.save = Text(c, tags, cx - 124, y + 98, save, C.UI_GREEN, 2)
         self.skip = Text(c, tags, cx + 124, y + 98, "ESC: SKIP", C.UI_DIM, 2, "ne")
 
     def _over(self, text):
@@ -90,15 +91,27 @@ class ArcadeSelectScene(Scene):
         self.index = 0
         self.cards = CardRow(self, 440)
         w, y = CardRow.W, CardRow.Y
-        scores = self.app.highscores
         for i, m in enumerate(MAPS):
             x = self.cards.card_x[i]
             Text(self.canvas, tags, x + w // 2, y + 214, m.name, C.UI_TEXT, 3, "n")
             diff = ["NORMAL", "HARD", "BRUTAL"][i]
             Text(self.canvas, tags, x + w // 2, y + 252, diff,
                  [C.UI_GREEN, C.UI_GOLD, C.UI_RED][i], 2, "n")
-            Text(self.canvas, tags, x + w // 2, y + 286, "HIGH SCORES", C.UI_DIM, 2, "n")
-            rows = scores.top(i)[:3]
+        self.draw_scores()
+        self.cards.finish()
+        Text(self.canvas, tags, cx, 712, "A/D OR MOUSE: CHOOSE    ENTER: PLAY    ESC: BACK",
+             C.UI_DIM, 2, "n")
+        self.highlight()
+
+    def draw_scores(self):
+        """The top three on each card. Can be called again when the scores have changed."""
+        tag = self.tag + "scores"
+        self.canvas.delete(tag)
+        tags = self.tags(tag)
+        w, y = self.cards.W, self.cards.Y
+        for i, x in enumerate(self.cards.card_x):
+            rows = self.app.highscores.top(i)[:3]
+            Text(self.canvas, tags, x + w // 2, y + 286, self.scores_heading(), C.UI_DIM, 2, "n")
             if not rows:
                 Text(self.canvas, tags, x + w // 2, y + 314, "- NONE YET -", C.UI_DIM, 2, "n")
             for r, row in enumerate(rows):
@@ -106,10 +119,10 @@ class ArcadeSelectScene(Scene):
                 Text(self.canvas, tags, x + 24, yy, "%d. %s" % (r + 1, row_name(row)),
                      C.UI_GOLD if r == 0 else C.UI_TEXT, 2)
                 Text(self.canvas, tags, x + w - 24, yy, "%d XP" % row["xp"], C.UI_DIM, 2, "ne")
-        self.cards.finish()
-        Text(self.canvas, tags, cx, 712, "A/D OR MOUSE: CHOOSE    ENTER: PLAY    ESC: BACK",
-             C.UI_DIM, 2, "n")
-        self.highlight()
+        self.cards.raise_top()
+
+    def scores_heading(self):
+        return "HIGH SCORES"
 
     def render(self):
         self.cards.pulse(self.time)
@@ -177,7 +190,7 @@ class ArcadeOverScene(Scene):
              gradient=True)
         line = "%d ZOMBIES KILLED" % self.stats.get("kills", 0)
         Text(self.canvas, tags, cx, 222, line, C.UI_TEXT, 2, "n")
-        Text(self.canvas, tags, cx, 266, "TOP 5", C.UI_GOLD, 3, "n")
+        Text(self.canvas, tags, cx, 266, self.table_heading(), C.UI_GOLD, 3, "n")
         rows = self.app.highscores.top(self.map_index)
         for r, row in enumerate(rows):
             y = 306 + r * 30
@@ -190,13 +203,21 @@ class ArcadeOverScene(Scene):
             Text(self.canvas, tags, x + 330, y, "%d XP" % row["xp"], col, 2, "ne")
             Text(self.canvas, tags, x + w - 22, y, "%d KILLS" % row["kills"], col, 2, "ne")
         if self.place is None:
-            Text(self.canvas, tags, cx, 306 + 5 * 30 + 6, "NOT IN THE TOP 5 THIS TIME.", C.UI_DIM,
-                 2, "n")
+            Text(self.canvas, tags, cx, 306 + 5 * 30 + 6, self.missed_text(), C.UI_DIM, 2, "n")
         self.menu = self.entry = None
-        if self.place and self.stats.get("xp", 0) > 0:
+        if self.wants_name():
             self.entry = NameEntry(self, cx, 490, self.app.settings["name"], self.named)
         else:
             self.show_menu()
+
+    def table_heading(self):
+        return "TOP 5"
+
+    def missed_text(self):
+        return "NOT IN THE TOP 5 THIS TIME."
+
+    def wants_name(self):
+        return self.place and self.stats.get("xp", 0) > 0
 
     def named(self, name):
         self.entry = None

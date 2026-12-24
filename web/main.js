@@ -40,7 +40,24 @@ const bridge = {
   // some browsers block storage (private windows): then scores just last until the page closes
   load(name) { try { return localStorage.getItem(SAVES + name) ?? ""; } catch { return ""; } },
   save(name, text) { try { localStorage.setItem(SAVES + name, text); } catch { /* not kept */ } },
+  // the shared scores: request() gives a ticket, answer() is "" until its reply is in, then the
+  // reply's JSON, or "null" if it failed. keepalive: a score still goes out if the tab is closed
+  request(what, body) {
+    const ticket = ++tickets;
+    fetch("api/" + what, { signal: AbortSignal.timeout(5000), keepalive: true, cache: "no-store",
+      ...(body && { method: "POST", body, headers: { "Content-Type": "application/json" } }) })
+      .then((r) => (r.ok ? r.json() : null)).catch(() => null)
+      .then((data) => answers.set(ticket, JSON.stringify(data)));
+    return ticket;
+  },
+  answer(ticket) {
+    const text = answers.get(ticket) ?? "";
+    if (text) answers.delete(ticket);
+    return text;
+  },
 };
+const answers = new Map();
+let tickets = 0;
 
 // ---------------------------------------------------------------- keys and mouse
 const KEYS = { Enter: "Return", Escape: "Escape", " ": "space", ArrowUp: "Up", ArrowDown: "Down",
