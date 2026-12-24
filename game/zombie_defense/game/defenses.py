@@ -203,6 +203,15 @@ class Turret(Defense):
         self.base = SpriteItem(self.world, "defense")
         self.head = SpriteItem(self.world, "actor")
         self.bar = self.world.new_item("rect", "overlay", fill="#e0c030", outline="")
+        self.sight = {}             # (x, y) in 4 px steps -> can it see that spot past the walls?
+
+    def can_see(self, z):
+        """Is there no cover wall in the way? Walls never move, so each answer is kept."""
+        key = (int(z.x) // 4, int(z.y) // 4)
+        if key not in self.sight:
+            s = self.spot
+            self.sight[key] = self.world.map.wall_hit(s.x, s.y, key[0] * 4 + 2, key[1] * 4 + 2) is None
+        return self.sight[key]
 
     def pick_target(self):
         s = self.spot
@@ -214,7 +223,7 @@ class Turret(Defense):
             dx, dy = z.x - s.x, z.y - s.y
             if dx * dx + dy * dy <= r2:
                 progress = z.dist / max(1.0, z.route.length)
-                if progress > best_progress:
+                if progress > best_progress and self.can_see(z):
                     best, best_progress = z, progress
         return best
 
@@ -234,15 +243,19 @@ class Turret(Defense):
         step = self.turn_speed * dt
         self.aim += max(-step, min(step, diff))
         if abs(diff) < 0.25 and self.cd <= 0:
-            self.fire()
+            self.fire(math.hypot(target.x - s.x, target.y - s.y))
 
-    def fire(self):
+    def fire(self, target_dist):
         s = self.spot
-        self.cd = self.fire_delay
-        self.ammo -= 1
         tip_x = s.x + math.cos(self.aim) * 18
         tip_y = s.y + math.sin(self.aim) * 18
         a = self.aim + random.uniform(-0.05, 0.05)
+        reach = max(1.0, target_dist - 18)
+        if self.world.map.wall_hit(tip_x, tip_y, tip_x + math.cos(a) * reach,
+                                   tip_y + math.sin(a) * reach) is not None:
+            return                  # still turning, or a wall corner is in the way: save the shot
+        self.cd = self.fire_delay
+        self.ammo -= 1
         self.world.projectiles.append(Bullet(self.world, tip_x, tip_y, a, self.damage, 1000,
                                              self.reach + 40, 1, 0.5, 2.0, "#ffe890", "turret"))
         self.world.effects.anim(tip_x, tip_y, "muzzle", 2, fps=30)

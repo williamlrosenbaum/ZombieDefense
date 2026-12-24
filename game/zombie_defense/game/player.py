@@ -10,10 +10,13 @@ class Player(Entity):
     speed = 155.0
     max_hp = 100
     respawn_time = 5.0
+    max_armor = 100
+    vest_armor = 50                 # what one body armor vest adds
 
     def __init__(self, world, x, y):
         super().__init__(world, x, y)
         self.hp = self.max_hp
+        self.armor = 0.0                # body armor: takes the damage before your health does
         self.aim = 0.0
         self.moving = False
         self.pistol = Pistol()
@@ -92,6 +95,14 @@ class Player(Entity):
     def hurt(self, amount):
         if not self.alive_player:
             return
+        if self.armor > 0:
+            absorbed = min(self.armor, amount)
+            self.armor -= absorbed
+            amount -= absorbed
+            self.world.effects.sparks(self.x, self.y, 4, "#8ab4e8")
+            self.world.audio.sfx("armor_hit" if self.armor > 0 else "armor_break")
+            if amount <= 0:
+                return
         self.hp -= amount
         self.hurt_flash = 0.25
         self.world.audio.sfx("player_hurt")
@@ -101,7 +112,15 @@ class Player(Entity):
             self.hp = 0
             self.die()
 
+    def wear_vest(self):
+        """Put on a vest. Returns False if the armor is already full."""
+        if self.armor >= self.max_armor:
+            return False
+        self.armor = min(self.max_armor, self.armor + self.vest_armor)
+        return True
+
     def die(self):
+        self.armor = 0.0
         self.respawn_left = self.respawn_time
         self.world.audio.sfx("player_die")
         self.world.effects.blood(self.x, self.y, None, 14, "#b01818")
@@ -242,10 +261,11 @@ class Player(Entity):
         return {"hp": self.hp, "pistol_mag": self.pistol.mag,
                 "main": self.main.to_dict() if self.main else None, "slot": self.slot,
                 "main2": self.main2.to_dict() if self.main2 else None, "holster": self.holster,
-                "medkits": self.medkits, "grenades": self.grenades}
+                "medkits": self.medkits, "grenades": self.grenades, "armor": self.armor}
 
     def load(self, data):
         self.hp = data.get("hp", self.max_hp)
+        self.armor = data.get("armor", 0.0)
         self.pistol.mag = data.get("pistol_mag", self.pistol.mag_size)
         self.medkits = data.get("medkits", 0)
         self.grenades = data.get("grenades", 0)

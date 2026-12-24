@@ -4,6 +4,8 @@ wave (bottom-left), weapons and ammo (bottom-right), prompts and banners.
 Every block sits on a slim gunmetal-and-brass plate (content/art_hud.py), the same look
 as the menu windows. Ranger Kate's radio box (game/radio.py) fills the gap between the
 wave plate and the weapon plate at the bottom."""
+import math
+
 from .. import config as C
 from ..content import art_hud as HA
 from ..engine.ui import Text
@@ -21,6 +23,7 @@ WHITE = (240, 240, 240)
 DIM = (150, 160, 180)
 RED = (240, 80, 70)
 GREEN = (140, 230, 110)
+ARMOR = (138, 180, 232)
 
 HP_COL, HP_LOW = "#d83040", "#ff5a5a"
 CAMP_COL = "#e0aa30"
@@ -141,6 +144,8 @@ class HUD:
         Text(c, tags, 62, 13, "HEALTH", DIM, 2)
         self.hp_text = Text(c, tags, 298, 13, "100", WHITE, 2, "ne")
         self.hp_bar = Gauge(c, tags, 62, 34, 228, 14, HP_COL)
+        self.armor_text = Text(c, tags, 238, 13, "", ARMOR, 2, "ne")
+        self.armor_bar = c.create_rectangle(-10, -10, -10, -10, fill="#8ab4e8", outline="", tags=tags)
         # ---- top-centre: camp
         cx = W // 2
         img(cx - 176, 6, HA.plate(352, 56))
@@ -253,6 +258,9 @@ class HUD:
         low = p.alive_player and p.hp <= 30
         self.hp_bar.set(p.hp / p.max_hp, HP_LOW if low else HP_COL)
         self.hp_text.set("%d" % p.hp, RED if low else WHITE)
+        self.armor_text.set("ARMOR %d" % math.ceil(p.armor) if p.armor > 0 else "")
+        frac = p.armor / p.max_armor
+        c.coords(self.armor_bar, *((62, 53, 62 + 228 * frac, 57) if frac > 0 else (-10, -10, -10, -10)))
         beat = low and (t % 0.8) < 0.12
         c.itemconfigure(self.heart, image=a.img("heart_big" if beat else "heart"))
         c.itemconfigure(self.low, state="normal" if low and (t % 0.8) < 0.3 else "hidden")

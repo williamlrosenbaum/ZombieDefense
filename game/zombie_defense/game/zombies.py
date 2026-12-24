@@ -38,6 +38,7 @@ class Zombie(Entity):
     blood = "#8a1010"
     death_sound = "zombie_die"
     is_boss = False
+    xp_mult = 1.0
     smashes_defenses = False    # only the Bomber goes after defenses
     RETURN_WINDOW = 320.0       # px of road either side of where it left, searched on return
 

@@ -223,6 +223,23 @@ def medkit():
     return buf.outline(OUTLINE)
 
 
+def vest():
+    """A blue body armor vest with shoulder straps and two chest plates."""
+    buf = PixelBuffer(13, 13)
+    for x in (2, 8):
+        buf.rect(x, 0, 3, 4, "#2c4668")                 # straps
+    buf.rect(1, 3, 11, 9, "#35557e")
+    buf.rect(0, 6, 13, 5, "#35557e")
+    buf.rect(5, 2, 3, 2, (0, 0, 0, 0))
+    buf.rect(2, 4, 4, 4, "#8ab4e8")                     # plates
+    buf.rect(7, 4, 4, 4, "#8ab4e8")
+    buf.rect(2, 4, 4, 1, "#c4dcfa")
+    buf.rect(7, 4, 4, 1, "#c4dcfa")
+    buf.rect(0, 9, 13, 1, "#1e3048")                    # belt
+    buf.rect(5, 9, 3, 1, "#d0b040")
+    return buf.outline(OUTLINE)
+
+
 def heart():
     buf = PixelBuffer(9, 8)
     rows = [".##.##.", "#######", "#######", "#######", ".#####.", "..###..", "...#..."]
