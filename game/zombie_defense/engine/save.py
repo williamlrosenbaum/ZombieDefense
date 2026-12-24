@@ -22,7 +22,8 @@ def _write_json(path, data):
 
 
 class Settings:
-    DEFAULTS = {"music": 7, "sfx": 8, "shake": True, "show_fps": False}
+    DEFAULTS = {"music": 7, "sfx": 8, "shake": True, "show_fps": False,
+                "name": ""}              # the last name put on a high score list
 
     def __init__(self):
         self.path = C.SAVE_DIR / "settings.json"
@@ -61,6 +62,11 @@ class HighScores:
     def best(self, map_index):
         rows = self.top(map_index)
         return rows[0]["xp"] if rows else 0
+
+    def set_name(self, map_index, place, name):
+        """Put the player's name on the run that add() placed."""
+        self.top(map_index)[place - 1]["name"] = name
+        _write_json(self.path, self.tables)
 
     def add(self, map_index, xp, seconds, kills, level):
         """Record a run. Returns its place (1 = new high score) or None if it didn't rank."""

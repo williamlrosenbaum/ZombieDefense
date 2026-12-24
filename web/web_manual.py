@@ -62,7 +62,7 @@ PAGES = [
             ("", W),
             ("THE SCORE COUNTS WHEN THE RUN IS OVER. QUITTING", B),
             ("EARLY DOES NOT SAVE IT. YOUR TOP 5 RUNS ON EACH MAP", B),
-            ("ARE KEPT IN THIS BROWSER.", B),
+            ("ARE KEPT IN THIS BROWSER, WITH A NAME IF YOU LIKE.", B),
         ]),
     ]),
     ("CONTROLS", [

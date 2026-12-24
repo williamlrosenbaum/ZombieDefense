@@ -6,6 +6,70 @@ from ..engine.scene import Scene
 from ..engine.ui import Text, Panel, Menu, MenuItem, backdrop
 from .results import heading_scale
 
+NO_NAME = "---"
+
+
+def row_name(row):
+    """The name on a score. Runs from before names, or where it was skipped, have none."""
+    return str(row.get("name") or NO_NAME)
+
+
+class NameEntry:
+    """A one-line box for the player's name. `done` gets the name, or "" if it was skipped."""
+
+    MAX = 10
+    GRACE = 0.6             # seconds to let go of the fight's keys and mouse before it listens
+
+    def __init__(self, scene, cx, y, name, done):
+        self.scene, self.done = scene, done
+        self.name = name[:self.MAX]
+        self.wait = self.GRACE
+        self.tag = scene.tag + "name"
+        c, tags = scene.canvas, scene.tags(self.tag)
+        Text(c, tags, cx, y, "YOU MADE THE LIST! TYPE YOUR NAME", C.UI_GOLD, 2, "n")
+        scene.rect(cx - 124, y + 32, 248, 46, "#080a18", C.UI_BORDER, 2, self.tag)
+        self.text = Text(c, tags, cx - 108, y + 44, "", C.UI_TEXT, 3)
+        self.save = Text(c, tags, cx - 124, y + 98, "ENTER: SAVE", C.UI_GREEN, 2)
+        self.skip = Text(c, tags, cx + 124, y + 98, "ESC: SKIP", C.UI_DIM, 2, "ne")
+
+    def _over(self, text):
+        w, h = text.size()
+        x = text.x - (w if text.anchor == "ne" else 0)
+        mx, my = self.scene.input.mouse
+        return x - 10 <= mx <= x + w + 10 and text.y - 10 <= my <= text.y + h + 10
+
+    def finish(self, name):
+        self.scene.audio.sfx("menu_select")
+        self.scene.canvas.delete(self.tag)
+        self.done(name.strip())
+
+    def update(self, dt):
+        if self.wait > 0:
+            self.wait -= dt
+            return
+        inp = self.scene.input
+        before = self.name
+        for key in inp.typed:                       # in the order they were typed
+            if key == "backspace":
+                self.name = self.name[:-1]
+                continue
+            if key not in inp.pressed:              # a held key repeats: only its first press counts
+                continue
+            ch = {"space": " ", "minus": "-"}.get(key, key)
+            if len(ch) == 1 and (ch.isascii() and ch.isalnum() or ch in "- "):
+                if len(self.name) < self.MAX and (self.name or ch != " "):
+                    self.name += ch.upper()
+        if self.name != before:
+            self.scene.audio.sfx("menu_move")
+        click = inp.mouse_hit(1)
+        if inp.hit("return", "kp_enter") or click and self._over(self.save):
+            self.finish(self.name)
+        elif inp.hit("escape") or click and self._over(self.skip):
+            self.finish("")
+
+    def render(self):
+        full = len(self.name) >= self.MAX
+        self.text.set(self.name + ("_" if not full and self.scene.time % 1.0 < 0.6 else ""))
 
 
 class ArcadeSelectScene(Scene):
@@ -39,10 +103,9 @@ class ArcadeSelectScene(Scene):
                 Text(self.canvas, tags, x + w // 2, y + 314, "- NONE YET -", C.UI_DIM, 2, "n")
             for r, row in enumerate(rows):
                 yy = y + 314 + r * 28
-                Text(self.canvas, tags, x + 30, yy, "%d. %d XP" % (r + 1, row["xp"]),
+                Text(self.canvas, tags, x + 24, yy, "%d. %s" % (r + 1, row_name(row)),
                      C.UI_GOLD if r == 0 else C.UI_TEXT, 2)
-                Text(self.canvas, tags, x + w - 30, yy, "%d KILLS" % row["kills"],
-                     C.UI_DIM, 2, "ne")
+                Text(self.canvas, tags, x + w - 24, yy, "%d XP" % row["xp"], C.UI_DIM, 2, "ne")
         self.cards.finish()
         Text(self.canvas, tags, cx, 712, "A/D OR MOUSE: CHOOSE    ENTER: PLAY    ESC: BACK",
              C.UI_DIM, 2, "n")
@@ -87,7 +150,8 @@ class ArcadeSelectScene(Scene):
 
 
 class ArcadeOverScene(Scene):
-    """End of an arcade run: the score, and where it lands in the map's top 5."""
+    """End of an arcade run: the score, and where it lands in the map's top 5.
+    A run that makes the list can be given a name before the menu comes up."""
 
     music = "gameover"
     music_loop = False
@@ -120,13 +184,31 @@ class ArcadeOverScene(Scene):
             col = C.UI_GOLD if self.place == r + 1 else C.UI_TEXT
             mark = ">" if self.place == r + 1 else " "
             Text(self.canvas, tags, x + 22, y, "%s%d." % (mark, r + 1), col, 2)
-            Text(self.canvas, tags, x + 74, y, "%d XP" % row["xp"], col, 2)
-            Text(self.canvas, tags, x + 310, y, "%d KILLS" % row["kills"], col, 2, "ne")
-            Text(self.canvas, tags, x + w - 22, y, row.get("date", ""), C.UI_DIM, 2, "ne")
+            name = Text(self.canvas, tags, x + 74, y, row_name(row), col, 2)
+            if self.place == r + 1:
+                self.name_text = name
+            Text(self.canvas, tags, x + 330, y, "%d XP" % row["xp"], col, 2, "ne")
+            Text(self.canvas, tags, x + w - 22, y, "%d KILLS" % row["kills"], col, 2, "ne")
         if self.place is None:
             Text(self.canvas, tags, cx, 306 + 5 * 30 + 6, "NOT IN THE TOP 5 THIS TIME.", C.UI_DIM,
                  2, "n")
-        self.menu = Menu(self, x + 110, 520, [
+        self.menu = self.entry = None
+        if self.place and self.stats.get("xp", 0) > 0:
+            self.entry = NameEntry(self, cx, 490, self.app.settings["name"], self.named)
+        else:
+            self.show_menu()
+
+    def named(self, name):
+        self.entry = None
+        if name:
+            self.app.highscores.set_name(self.map_index, self.place, name)
+            self.app.settings["name"] = name            # filled in for them next time
+            self.app.settings.save()
+            self.name_text.set(name)
+        self.show_menu()
+
+    def show_menu(self):
+        self.menu = Menu(self, 630, 520, [
             MenuItem("PLAY AGAIN", self.again),
             MenuItem("CHOOSE MAP", self.choose),
             MenuItem("TITLE", self.title),
@@ -146,4 +228,11 @@ class ArcadeOverScene(Scene):
         self.app.reset(TitleScene(self.app))
 
     def update(self, dt):
-        self.menu.update()
+        if self.entry:
+            self.entry.update(dt)
+        else:
+            self.menu.update()
+
+    def render(self):
+        if self.entry:
+            self.entry.render()
