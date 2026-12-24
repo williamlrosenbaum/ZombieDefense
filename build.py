@@ -91,9 +91,15 @@ class Sheets:
         return len(self.pictures) - 1
 
     def write(self, w, h, data):
-        name = "sheet%d.png" % len(self.files)
-        (SITE / name).write_bytes(encode_png(w, h, data[:w * h * 4]))
-        self.files.append(name)
+        name, pixels = "sheet%d.png" % len(self.files), bytes(data[:w * h * 4])
+        (SITE / name).write_bytes(encode_png(w, h, pixels))
+        self.files.append(versioned(name, pixels))
+
+
+def versioned(name, data):
+    """The file's address with a short hash of what is in it. Browsers and Cloudflare may hold on
+    to files for hours; a changed file gets a new address, so old and new ones never mix."""
+    return "%s?v=%s" % (name, hashlib.sha256(data).hexdigest()[:10])
 
 
 # ---------------------------------------------------------------- sound
@@ -132,15 +138,18 @@ def bake_sound():
     rec = Recorder()
     for _label, fn in sound_steps(rec):
         fn()
-    index, data = {"sounds": {}, "music": {}}, bytearray()
+    index, data = {"sounds": {}, "music": {}, "files": {}}, bytearray()
     for name, (samples, bus, gap) in rec.sounds.items():
         index["sounds"][name] = [len(data), len(samples), bus, gap]
         data += pack(samples)
     (SITE / "sounds.bin").write_bytes(data)
+    index["files"]["sounds"] = versioned("sounds.bin", data)
     for name in TRACKS:
         samples = read_wav(rec.music[name])
         index["music"][name] = len(samples)
-        (SITE / ("music_%s.bin" % name)).write_bytes(pack(samples))
+        file, packed = "music_%s.bin" % name, pack(samples)
+        (SITE / file).write_bytes(packed)
+        index["files"][name] = versioned(file, packed)
     print("  %d sounds, %d music tracks" % (len(rec.sounds), len(TRACKS)))
     return index
 
@@ -191,6 +200,16 @@ def copy_pyodide():
             (out / name).write_bytes(tar.extractfile("package/" + name).read())
 
 
+def stamp(page, *names):
+    """Point `page` at the current version of each file it names."""
+    text = (SITE / page).read_text(encoding="utf-8")
+    for name in names:
+        if text.count(name + '"') != 1:
+            sys.exit("%s should name %s exactly once" % (page, name))
+        text = text.replace(name + '"', versioned(name, (SITE / name).read_bytes()) + '"')
+    (SITE / page).write_text(text, encoding="utf-8")
+
+
 def main():
     if SITE.exists():
         shutil.rmtree(SITE)
@@ -204,6 +223,8 @@ def main():
             z.write(WEB / name, name)
     for name in ("index.html", "tkcanvas.js", "audio.js", "main.js"):
         shutil.copy(WEB / name, SITE / name)
+    stamp("main.js", "tkcanvas.js", "audio.js", "manifest.json", "game.zip")
+    stamp("index.html", "main.js")              # last: it names the finished main.js
     copy_pyodide()
     size = sum(p.stat().st_size for p in SITE.rglob("*") if p.is_file())
     (SITE / ".nojekyll").write_text("")         # GitHub Pages: serve the files as they are
