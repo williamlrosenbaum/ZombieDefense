@@ -61,8 +61,8 @@ PAGES = [
             ("EVERY 2500 XP A LOOT BOX DROPS AT YOUR FEET.", G),
             ("", W),
             ("THE SCORE COUNTS WHEN THE RUN IS OVER. QUITTING", B),
-            ("EARLY DOES NOT SAVE IT. YOUR TOP 5 RUNS ON EACH MAP", B),
-            ("ARE KEPT IN THIS BROWSER, WITH A NAME IF YOU LIKE.", B),
+            ("EARLY DOES NOT SAVE IT. EACH PLAYER'S BEST RUN CAN", B),
+            ("MAKE THE TOP 5 THAT ALL VISITORS SHARE.", B),
         ]),
     ]),
     ("CONTROLS", [
