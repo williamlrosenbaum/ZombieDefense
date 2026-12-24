@@ -3,7 +3,7 @@
 It sits boarded up beside an old dirt trail until the later waves. Then a short
 cutscene plays: the game freezes, the ground shakes, a red marker points at the
 tunnel, and it bursts open. After that, small groups of zombies crawl out of it
-every wave and walk the trail to the road, past most of your defenses.
+every wave and walk the trail to the road, joining it about halfway to the camp.
 """
 import math
 import random
