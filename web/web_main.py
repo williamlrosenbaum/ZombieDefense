@@ -8,7 +8,7 @@ unchanged; the pieces that can't work in a browser are swapped here, before it l
 - title screen -> goes straight to the Arcade map select
 - manual       -> web_manual.py has the demo's own pages, tips and pause note
 - rules        -> web_lives.py: three lives, and no healing in camp
-- pacing       -> web_waves.py: hidden waves with a quiet break after each one
+- pacing       -> web_waves.py: hidden waves that overlap and build from easy to hard
 """
 import json
 import os
