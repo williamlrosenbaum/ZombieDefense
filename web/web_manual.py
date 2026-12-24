@@ -90,6 +90,8 @@ PAGES = [
     ("ZOMBIES  2/2", _game["ZOMBIES  2/2"][:-1] + [
         ("armor", [("ARMOR", G), ("THE LONGER YOU LAST, THE MORE ZOMBIES WEAR ARMOR.", W),
                    ("THE BLUE BAR MUST BREAK FIRST. MORE COINS.", W)]),
+        ("portrait_basic", [("MUTANTS", R), ("LAST LONG ENOUGH AND SOME GLOW RED: FASTER,", W),
+                            ("STRONGER AND TOUGHER, BUT WORTH TWICE AS MUCH.", W)]),
     ]),
     ("BOSSES", [(icon, lines) if icon != "crit_0" else
                 (icon, [("WEAK SPOT", G), ("EVERY BOSS HAS A GLOWING TARGET. HIT IT FOR 4X", W),
@@ -108,6 +110,8 @@ PAGES = [
                      ("2 MEDKITS IN THE SHOP - PRESS H TO HEAL TO FULL.", W)]),
         ("grenade", [("GRENADES", G), ("CARRY UP TO 3. G THROWS ONE AT THE CURSOR. BUY", W),
                      ("THEM IN THE SHOP OR FIND THEM. THEY HURT YOU TOO.", W)]),
+        ("vest3", [("BODY ARMOR", G), ("TAKES DAMAGE BEFORE YOUR HEALTH. +50 EACH, UP TO", W),
+                   ("100. FROM THE SHOP, LOOT BOXES AND TOUGH ZOMBIES.", W)]),
     ]),
     ("SURVIVAL TIPS", [
         (None, [

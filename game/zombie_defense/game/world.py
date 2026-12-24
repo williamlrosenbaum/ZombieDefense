@@ -8,7 +8,7 @@ from .defenses import DefenseSpot
 from .effects import EffectSystem
 from .entity import LAYERS, angle_diff
 from .pickups import (CoinPickup, AmmoPickup, BandagePickup, GrenadePickup, LootBoxPickup,
-                      WeaponPickup)
+                      VestPickup, WeaponPickup)
 from .player import Player
 from .projectiles import Bullet, HomingOrb
 from .tilemap import GameMap
@@ -23,6 +23,7 @@ DEATH_COIN_SHARE = 0.25         # share of your coins dropped when you go down
 DEATH_COIN_TIME = 30.0          # seconds after respawning before they vanish
 LOOT_CHANCE = 0.012             # loot box from an ordinary zombie
 LOOT_CHANCE_TOUGH = 0.04        # from Bombers, Bloaters, Brutes and Riots (bosses: always)
+VEST_CHANCE = 0.05              # body armor, only from the tough ones and bosses
 TOUGH = ("bomber", "bloater", "beefy", "riot")
 # arcade rewards: richer drops, and a loot box at your feet every XP_MILESTONE XP
 ARCADE_COIN_MULT = 1.5
@@ -141,6 +142,7 @@ class World:
         """Arcade XP: given straight away on a kill. Tougher zombies are worth more,
         armor adds half again, and every difficulty level adds 10%."""
         xp = XP.get(z.kind, 10) * (1.5 if z.armored else 1.0) * (1.0 + 0.1 * (self.waves.level - 1))
+        xp *= z.xp_mult
         xp = int(round(xp))
         before = self.stats["xp"]
         self.stats["xp"] += xp
@@ -242,6 +244,8 @@ class World:
             self.pickups.append(GrenadePickup(self, z.x, z.y))
         for _ in range(2 if z.is_boss else int(random.random() < BANDAGE_CHANCE)):
             self.pickups.append(BandagePickup(self, z.x, z.y))
+        if (z.is_boss or z.kind in TOUGH) and random.random() < VEST_CHANCE:
+            self.pickups.append(VestPickup(self, z.x, z.y))
         loot = 1.0 if z.is_boss else (LOOT_CHANCE_TOUGH if z.kind in TOUGH else LOOT_CHANCE)
         if self.mode == "arcade":
             loot *= ARCADE_LOOT_MULT

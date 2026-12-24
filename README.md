@@ -36,7 +36,7 @@ Python 3.8+ with Tk 8.6+. The first launch takes a little longer while it makes 
 | `web/audio.js` | Unpacks and plays the sounds and music |
 | `web/web_main.py` | Starts Arcade, connects sound and saving; also holds `Bench`, the speed test |
 | `web/web_lives.py` | The demo's rules: three lives, and no healing in camp |
-| `web/web_waves.py` | The demo's pacing: hidden waves that overlap and build from easy to hard |
+| `web/web_waves.py` | The demo's pacing: hidden waves that overlap and build from easy to hard, then a harder endgame |
 | `web/web_crits.py` | The demo's boss weak spots: the next one comes up after 3 hits |
 | `web/web_manual.py` | The demo's own manual pages, tips and pause note |
 | `web/main.js`, `web/index.html` | The page: loading, keys and mouse, frame loop |

@@ -137,6 +137,21 @@ class GrenadePickup(Pickup):
         return True
 
 
+class VestPickup(Pickup):
+    """Body armor, sometimes dropped by tough zombies. Left on the ground if yours is full."""
+
+    def image(self):
+        return self.world.assets.img("vest")
+
+    def collect(self, player):
+        if not player.wear_vest():
+            return False
+        self.world.audio.sfx("weapon_pickup")
+        self.world.effects.text(self.x - 20, self.y - 20, "+%d ARMOR" % player.vest_armor,
+                                (138, 180, 232), 0.8)
+        return True
+
+
 class LootBoxPickup(Pickup):
     """A rare crate. Walk over it to open it: it gives one random thing from the
     camp shop. Weapons are the rarest prize; things you can't carry any more of
@@ -146,7 +161,7 @@ class LootBoxPickup(Pickup):
     collect_radius = 22.0
     CAMP_REPAIR = 150
     # prize: weight (weapons are rare, the sniper rarest)
-    PRIZES = {"grenade": 30, "medkit": 24, "repair": 22, "holster": 3,
+    PRIZES = {"grenade": 30, "medkit": 24, "repair": 22, "vest": 18, "holster": 3,
               "smg": 4, "shotgun": 3, "rifle": 2, "sniper": 1, "lmg": 1}
 
     def __init__(self, world, x, y):
@@ -163,6 +178,8 @@ class LootBoxPickup(Pickup):
             ok.pop("grenade")
         if player.medkits >= 2:
             ok.pop("medkit")
+        if player.armor >= player.max_armor:
+            ok.pop("vest")
         if w.camp.hp >= w.camp.max_hp:
             ok.pop("repair")
         if player.holster:
@@ -179,6 +196,9 @@ class LootBoxPickup(Pickup):
         elif prize == "medkit":
             player.medkits += 1
             label = "MEDKIT - H TO USE"
+        elif prize == "vest":
+            player.wear_vest()
+            label = "BODY ARMOR +%d" % player.vest_armor
         elif prize == "repair":
             w.camp.repair(self.CAMP_REPAIR)
             label = "CAMP REPAIRED +%d" % self.CAMP_REPAIR

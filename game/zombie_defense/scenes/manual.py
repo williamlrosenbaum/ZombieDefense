@@ -138,6 +138,8 @@ PAGES = [
                      ("2 MEDKITS IN THE SHOP - PRESS H TO HEAL TO FULL.", W)]),
         ("grenade", [("GRENADES", G), ("CARRY UP TO 3. G THROWS ONE AT THE CURSOR. BUY", W),
                      ("THEM IN THE SHOP OR FIND THEM. THEY HURT YOU TOO.", W)]),
+        ("vest3", [("BODY ARMOR", G), ("TAKES DAMAGE BEFORE YOUR HEALTH. +50 EACH, UP TO", W),
+                   ("100. FROM THE SHOP, LOOT BOXES AND TOUGH ZOMBIES.", W)]),
     ]),
     ("ARCADE MODE", [
         (None, [

@@ -196,6 +196,8 @@ class Assets:
         self.images["medkit_dim"] = AI.medkit().tinted((40, 40, 50), 0.75).faded(0.55).to_photo()
         self.images["grenade_dim"] = AI.grenade().tinted((40, 40, 50), 0.75).faded(0.55).to_photo()
         self.images["medkit3"] = AI.medkit().to_photo(3)
+        self._add("vest", AI.vest())
+        self.images["vest3"] = AI.vest().to_photo(3)
         self._add("heart", AI.heart())
         self._add("tent_icon", AI.tent_icon())
         self._add("skull", AI.skull_icon())

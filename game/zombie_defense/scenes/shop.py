@@ -1,10 +1,13 @@
 """Camp shop: buy weapons and camp repairs. The world keeps running while it is open."""
+import math
+
 from .. import config as C
 from ..engine.ui import Text, Panel, Menu, MenuItem, wrap
 from ..game.weapons import WEAPON_CLASSES, MAIN_WEAPONS
 
 MEDKIT_COST = 100
 MEDKIT_MAX = 2                  # medkits you can carry
+VEST_COST = 200
 GRENADE_COST = 75
 GRENADE_MAX = 3
 HOLSTER_COST = 1200               # second main-weapon slot, once per run
@@ -19,20 +22,20 @@ class ShopOverlay:
         self.tag = scene.tag + "_shop"
         tags = (scene.tag, self.tag)
         c = scene.canvas
-        x, y, w, h = C.SCREEN_W // 2 - 320, 120, 640, 470
+        x, y, w, h = C.SCREEN_W // 2 - 320, 106, 640, 498
         Panel(c, tags, x, y, w, h)
         Text(c, tags, C.SCREEN_W // 2, y + 18, "CAMP SHOP", C.UI_GOLD, 4, "n")
         self.coins = Text(c, tags, x + w - 24, y + 24, "", C.UI_GOLD, 2, "ne")
         Text(c, tags, x + 24, y + h - 28, "B / ESC: CLOSE   - ZOMBIES DO NOT WAIT!", C.UI_DIM, 2)
-        self.keys = list(MAIN_WEAPONS) + ["holster", "grenade", "medkit", "repair", "close"]
+        self.keys = list(MAIN_WEAPONS) + ["holster", "grenade", "medkit", "vest", "repair", "close"]
         items = [MenuItem(self.label(k), lambda k=k: self.buy(k)) for k in self.keys]
         self.menu = Menu(scene, x + 60, y + 74, items, spacing=27, scale=2,
                          on_move=lambda i: self.describe(), tags=tags)
         self.icon = c.create_image(x + w - 40, y + 90, anchor="ne", tags=tags)
         self.desc_w = w - 64                        # long descriptions wrap onto a second line
-        self.desc = Text(c, tags, x + 32, y + 346, "", C.UI_TEXT, 2)
-        self.stats = Text(c, tags, x + 32, y + 394, "", C.UI_DIM, 2)
-        self.msg = Text(c, tags, C.SCREEN_W // 2, y + 418, "", C.UI_RED, 2, "n")
+        self.desc = Text(c, tags, x + 32, y + 374, "", C.UI_TEXT, 2)
+        self.stats = Text(c, tags, x + 32, y + 422, "", C.UI_DIM, 2)
+        self.msg = Text(c, tags, C.SCREEN_W // 2, y + 446, "", C.UI_RED, 2, "n")
         self.msg_t = 0.0
         self.describe()
 
@@ -46,6 +49,8 @@ class ShopOverlay:
             return "GRENADE (CARRY, G TO THROW)   $%d" % GRENADE_COST
         if key == "medkit":
             return "MEDKIT (CARRY, H TO USE)   $%d" % MEDKIT_COST
+        if key == "vest":
+            return "BODY ARMOR +%d   $%d" % (self.world.player.vest_armor, VEST_COST)
         if key == "repair":
             return "REPAIR CAMP +%d HP" % REPAIR_AMOUNT + "   $%d" % REPAIR_COST
         cls = WEAPON_CLASSES[key]
@@ -77,6 +82,11 @@ class ShopOverlay:
             p = self.world.player
             self.desc.set("PRESS H ANYWHERE TO HEAL TO FULL.")
             self.stats.set("CARRYING %d / %d" % (p.medkits, MEDKIT_MAX))
+        elif key == "vest":
+            c.itemconfigure(self.icon, image=a.img("vest3"))
+            p = self.world.player
+            self.desc.set("TAKES THE DAMAGE BEFORE YOUR HEALTH DOES.")
+            self.stats.set("ARMOR %d / %d" % (math.ceil(p.armor), p.max_armor))
         elif key == "repair":
             c.itemconfigure(self.icon, image=a.img("tent_icon"))
             camp = self.world.camp
@@ -137,6 +147,20 @@ class ShopOverlay:
             p.medkits += 1
             self.scene.audio.sfx("ammo_pickup")
             self.flash("BOUGHT A MEDKIT - PRESS H TO USE", C.UI_GREEN)
+            self.describe()
+            return
+        if key == "vest":
+            if p.armor >= p.max_armor:
+                self.flash("YOUR ARMOR IS ALREADY FULL")
+                return
+            if w.coins < VEST_COST:
+                self.flash("NOT ENOUGH COINS")
+                self.scene.audio.sfx("denied")
+                return
+            w.coins -= VEST_COST
+            p.wear_vest()
+            self.scene.audio.sfx("weapon_pickup")
+            self.flash("BODY ARMOR ON", C.UI_GREEN)
             self.describe()
             return
         if key == "repair":
