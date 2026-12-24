@@ -45,6 +45,9 @@ class WaveDirector(ArcadeDirector):
     NEXT_AT = 0.25
     NEXT_MAX = 15
     NEXT_WAIT = 45.0
+    # riots shrug off most fire, so they never come close together, wherever they come from
+    RIOT_GAP = 4.0              # seconds between one riot and the next
+    LONERS = ("riot", "beefy")  # these climb out of the tunnel one at a time, not in groups
     # the endgame, from the first wave after every type is out. `rank` counts its waves: 1, 2, 3 ...
     ENDGAME = 6
     BOSS_EVERY_LATE = 2
@@ -58,6 +61,7 @@ class WaveDirector(ArcadeDirector):
         super().__init__(world)
         self.number = 0
         self.theme_name = None
+        self.last_riot = -self.RIOT_GAP
         self.themes = []                # the ones still to come before any repeats
         self.start_wave()
 
@@ -137,7 +141,9 @@ class WaveDirector(ArcadeDirector):
             if more > 1.0:
                 joins = min(joins, self.EASY)
             since = self.progress - joins
-            ready = since >= 0 and not (kind == "bomber" and bombers >= self.theme.bombers)
+            ready = since >= 0 and not (kind == "bomber" and bombers >= self.theme.bombers
+                                        or kind == "riot"
+                                        and self.elapsed - self.last_riot < self.RIOT_GAP)
             weights.append(WEIGHT[kind] * more * max(0.2, 1.0 - since) if ready else 0.0)
         return random.choices(kinds, weights)[0]
 
@@ -182,8 +188,11 @@ class WaveDirector(ArcadeDirector):
         count = 3 if kind == "fast" and random.random() < self.theme.packs else 1   # runner packs
         if tunnel and tunnel.state == "open" and random.random() < 0.15:
             route = self.world.map.tunnel_route
-            count = max(count, random.randint(2, 3))
+            if kind not in self.LONERS:
+                count = max(count, random.randint(2, 3))
             tunnel.puff()
+        if kind == "riot":
+            self.last_riot = self.elapsed
         count = min(count, self.left)
         for _ in range(count):
             self.spawn_one(kind, route, armor)
