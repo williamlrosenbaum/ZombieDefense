@@ -121,7 +121,7 @@ function loop(pump, stats) {
 
 // ---------------------------------------------------------------- loading
 async function loadSheets() {
-  const text = await (await fetch("manifest.json?v=52b11516fc")).text();
+  const text = await (await fetch("manifest.json?v=d191f59047")).text();
   const m = JSON.parse(text);
   const sheets = await Promise.all(m.sheets.map(async (name) =>
     createImageBitmap(await (await fetch(name)).blob())));
@@ -134,7 +134,7 @@ async function loadSheets() {
 
 async function boot() {
   const manifest = loadSheets();
-  const zip = fetch("game.zip?v=ced9fcf739").then((r) => r.arrayBuffer());
+  const zip = fetch("game.zip?v=af9c90f848").then((r) => r.arrayBuffer());
   status.textContent = "Loading Python (about 12 MB the first time)...";
   const { loadPyodide } = await import(PYODIDE + "pyodide.mjs");
   const py = await loadPyodide({ indexURL: PYODIDE });
