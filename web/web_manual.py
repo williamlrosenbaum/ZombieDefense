@@ -91,7 +91,11 @@ PAGES = [
         ("armor", [("ARMOR", G), ("THE LONGER YOU LAST, THE MORE ZOMBIES WEAR ARMOR.", W),
                    ("THE BLUE BAR MUST BREAK FIRST. MORE COINS.", W)]),
     ]),
-    ("BOSSES", _game["BOSSES"]),
+    ("BOSSES", [(icon, lines) if icon != "crit_0" else
+                (icon, [("WEAK SPOT", G), ("EVERY BOSS HAS A GLOWING TARGET. HIT IT FOR 4X", W),
+                        ("DAMAGE. IT VANISHES, THEN COMES BACK SOMEWHERE", W),
+                        ("ELSE ONCE YOU HIT THE BOSS 3 MORE TIMES.", W)])
+                for icon, lines in _game["BOSSES"]]),
     ("DEFENSES", _game["DEFENSES"]),
     ("CAMP AND ITEMS", [
         ("tent_icon", [("THE CAMP", G), ("PRESS B IN CAMP TO SHOP FOR GUNS, GRENADES,", W),
