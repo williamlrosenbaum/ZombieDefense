@@ -60,7 +60,7 @@ class WaveDirector(ArcadeDirector):
     RUNNER_WAVE = 4             # the first wave with runners
     RUNNER_SHARE = 0.5          # how often they come, next to the desktop game
     RUNNER_SPEED = 0.85         # how fast they run, next to the desktop game
-    PACKS = 0.35                # how often a runner brings two more along, in the endgame only
+    PACKS = 0.35                # how often a runner brings two more along. Alone until the endgame
     MUTANT_HP, MUTANT_SPEED, MUTANT_DAMAGE, MUTANT_WORTH = 2.0, 1.25, 1.5, 2
 
     def __init__(self, world):
@@ -199,7 +199,7 @@ class WaveDirector(ArcadeDirector):
         count = 3 if pack else 1
         if tunnel and tunnel.state == "open" and random.random() < 0.15:
             route = self.world.map.tunnel_route
-            if kind not in self.LONERS:
+            if kind not in self.LONERS and (kind != self.RUNNER or self.rank):
                 count = max(count, random.randint(2, 3))
             tunnel.puff()
         if kind == "riot":
