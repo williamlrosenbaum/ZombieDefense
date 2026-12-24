@@ -3,7 +3,7 @@ the next starts while the last few are still being fought: its easy opening is t
 breathing room, so the map is never empty.
 
 Once every zombie type is out, the endgame starts: each wave gets a theme, some zombies are
-mutants, bosses come more often, and all of them get faster and hit harder wave by wave.
+mutants, bosses come more often, and all of them hit harder and (runners aside) get faster.
 
 The game never announces any of it. Importing this file switches it on; the desktop game keeps
 the pacing in ArcadeDirector."""
@@ -17,7 +17,6 @@ from zombie_defense.game.zombies import Zombie
 # endgame wave themes. "more" multiplies how often a kind comes; the rest have defaults in Theme
 THEMES = {
     "horde": dict(more={"basic": 3, "crawler": 3}, size=1.3, gap=0.7),
-    "stampede": dict(more={"fast": 6}, packs=0.7),
     "siege": dict(more={"riot": 8, "beefy": 6}, size=0.75, armor=0.3),
     "demolition": dict(more={"bomber": 8, "bloater": 5}, size=0.9, bombers=6),
     "acid": dict(more={"ranged": 7, "bloater": 3}),
@@ -25,9 +24,9 @@ THEMES = {
 
 
 class Theme:
-    def __init__(self, more=None, size=1.0, gap=1.0, packs=0.35, armor=0.0, bombers=BOMBER_ARCADE_MAX):
+    def __init__(self, more=None, size=1.0, gap=1.0, armor=0.0, bombers=BOMBER_ARCADE_MAX):
         self.more, self.size, self.gap = more or {}, size, gap
-        self.packs, self.armor, self.bombers = packs, armor, bombers
+        self.armor, self.bombers = armor, bombers
 
 
 class WaveDirector(ArcadeDirector):
@@ -55,6 +54,10 @@ class WaveDirector(ArcadeDirector):
     MUTANTS = (0.08, 0.45)      # share of zombies that are mutants: per rank, at most
     SPEED = (0.04, 0.4)         # how much faster every zombie is: per rank, at most
     DAMAGE = (0.1, 1.5)         # how much harder they hit you and the camp: per rank, at most
+    # runners are already the fastest: any faster and nobody can hit them, so they never speed up
+    # and are never mutants
+    TOP_SPEED = "fast"
+    PACKS = 0.35                # how often a runner brings two more along
     MUTANT_HP, MUTANT_SPEED, MUTANT_DAMAGE, MUTANT_WORTH = 2.0, 1.25, 1.5, 2
 
     def __init__(self, world):
@@ -149,7 +152,8 @@ class WaveDirector(ArcadeDirector):
 
     def spawn_one(self, kind, route, armor):
         # no mutants in the easy opening
-        mutant = self.progress >= self.EASY and random.random() < self.ramp(self.MUTANTS)
+        mutant = (kind != self.TOP_SPEED and self.progress >= self.EASY
+                  and random.random() < self.ramp(self.MUTANTS))
         hp = self.hp_mult() * self.HEALTH ** self.rank * (self.MUTANT_HP if mutant else 1.0)
         z = self.world.spawn_zombie(kind, route, hp, armor)
         self.strengthen(z)
@@ -164,7 +168,8 @@ class WaveDirector(ArcadeDirector):
     def strengthen(self, z):
         """The endgame's extra speed and damage."""
         harder = 1.0 + self.ramp(self.DAMAGE)
-        z.speed *= 1.0 + self.ramp(self.SPEED)
+        if z.kind != self.TOP_SPEED:
+            z.speed *= 1.0 + self.ramp(self.SPEED)
         z.damage *= harder
         z.camp_dps *= harder
 
@@ -185,7 +190,7 @@ class WaveDirector(ArcadeDirector):
         kind, route = self.pick_kind(), self.next_route()
         armor_chance = self.composer.armor_chance_at(lvl) + self.theme.armor
         armor = random.random() < armor_chance * min(1.0, 1.5 * self.progress)
-        count = 3 if kind == "fast" and random.random() < self.theme.packs else 1   # runner packs
+        count = 3 if kind == "fast" and random.random() < self.PACKS else 1   # runner packs
         if tunnel and tunnel.state == "open" and random.random() < 0.15:
             route = self.world.map.tunnel_route
             if kind not in self.LONERS:
