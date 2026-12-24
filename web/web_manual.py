@@ -27,8 +27,8 @@ PAGES = [
         ("portrait_player", [
             ("ZOMBIES FOLLOW THE ROAD TO YOUR CAMP. STOP THEM.", W),
             ("", W),
-            ("THEY NEVER STOP COMING, AND IT KEEPS GETTING", W),
-            ("HARDER: FASTER, TOUGHER AND MORE OF THEM, WITH", W),
+            ("THE LONGER YOU LAST, THE HARDER IT GETS. THEY COME", W),
+            ("FASTER, TOUGHER AND IN BIGGER NUMBERS, WITH", W),
             ("A BOSS EVERY FEW MINUTES.", W),
             ("", W),
             ("SHOOT THEM, GRAB THEIR COINS, AND SPEND THE COINS", G),
