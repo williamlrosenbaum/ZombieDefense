@@ -159,7 +159,7 @@ PAGES = [
             ("ABOMINATION 500   BROOD QUEEN 750", D),
             ("", W),
             ("WHEN THE CAMP FALLS, YOUR XP IS YOUR SCORE.", B),
-            ("THE TOP 5 RUNS ON EACH MAP ARE SAVED.", B),
+            ("THE TOP 5 RUNS ON EACH MAP ARE SAVED. ADD YOUR NAME!", B),
         ]),
     ]),
     ("SURVIVAL TIPS", [

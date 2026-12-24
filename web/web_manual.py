@@ -27,8 +27,8 @@ PAGES = [
         ("portrait_player", [
             ("ZOMBIES FOLLOW THE ROAD TO YOUR CAMP. STOP THEM.", W),
             ("", W),
-            ("THEY NEVER STOP COMING, AND IT KEEPS GETTING", W),
-            ("HARDER: FASTER, TOUGHER AND MORE OF THEM, WITH", W),
+            ("THE LONGER YOU LAST, THE HARDER IT GETS. THEY COME", W),
+            ("FASTER, TOUGHER AND IN BIGGER NUMBERS, WITH", W),
             ("A BOSS EVERY FEW MINUTES.", W),
             ("", W),
             ("SHOOT THEM, GRAB THEIR COINS, AND SPEND THE COINS", G),
@@ -62,7 +62,7 @@ PAGES = [
             ("", W),
             ("THE SCORE COUNTS WHEN THE RUN IS OVER. QUITTING", B),
             ("EARLY DOES NOT SAVE IT. YOUR TOP 5 RUNS ON EACH MAP", B),
-            ("ARE KEPT IN THIS BROWSER.", B),
+            ("ARE KEPT IN THIS BROWSER, WITH A NAME IF YOU LIKE.", B),
         ]),
     ]),
     ("CONTROLS", [
@@ -91,7 +91,11 @@ PAGES = [
         ("armor", [("ARMOR", G), ("THE LONGER YOU LAST, THE MORE ZOMBIES WEAR ARMOR.", W),
                    ("THE BLUE BAR MUST BREAK FIRST. MORE COINS.", W)]),
     ]),
-    ("BOSSES", _game["BOSSES"]),
+    ("BOSSES", [(icon, lines) if icon != "crit_0" else
+                (icon, [("WEAK SPOT", G), ("EVERY BOSS HAS A GLOWING TARGET. HIT IT FOR 4X", W),
+                        ("DAMAGE. IT VANISHES, THEN COMES BACK SOMEWHERE", W),
+                        ("ELSE ONCE YOU HIT THE BOSS 3 MORE TIMES.", W)])
+                for icon, lines in _game["BOSSES"]]),
     ("DEFENSES", _game["DEFENSES"]),
     ("CAMP AND ITEMS", [
         ("tent_icon", [("THE CAMP", G), ("PRESS B IN CAMP TO SHOP FOR GUNS, GRENADES,", W),
