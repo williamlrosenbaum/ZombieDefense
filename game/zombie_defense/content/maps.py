@@ -72,7 +72,7 @@ MAPS = [
         camp=(25.0, 16.0), camp_hp=550, waves=10, peak=13, bosses={5: ["boss"], 10: ["queen"]},
         hp_mult=1.25, boss_mult=1.33, budget_mult=1.2, armor_bonus=0.05,
         decor_density=0.26, seed=23, coin_mult=0.85, budget_late=1.7,
-        tunnel={"trail": [(16, 13), (19, 13), (19, 10)], "opens": 7, "arcade_level": 6}),
+        tunnel={"trail": [(30, 3), (30, 5), (28, 5)], "opens": 7, "arcade_level": 6}),
     MapDef(
         2, "WASTELAND", "TWO ROADS MEET. THE DEAD COME FROM BOTH.", "wasteland",
         paths=[[(-1, 4), (7, 4), (7, 13), (13, 13), (13, 19), (20, 19), (20, 9), (24, 9),
