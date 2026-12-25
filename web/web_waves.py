@@ -45,10 +45,16 @@ class WaveDirector(ArcadeDirector):
     # riots shrug off most fire, so they never come close together, wherever they come from
     RIOT_GAP = 4.0              # seconds between one riot and the next
     LONERS = ("riot", "beefy")  # these climb out of the tunnel one at a time, not in groups
+    # only so many zombies with a lot of health at once, or they pile up faster than anyone can
+    # shoot them. While the map is full of them, runners and walkers come instead
+    HEAVY = ("alpha", "bloater", "beefy", "riot")
+    HEAVY_MAX = (6, 10)         # alive at once: before the endgame, at most (one more every 2 ranks)
+    FILL_RUNNERS = 0.15         # this share of the stand-ins are runners, the rest are walkers ...
+    FILL_ARMOR = 0.5            # ... and at least this share of those walkers wear armor
     # the endgame, from the first wave after every type is out. `rank` counts its waves: 1, 2, 3 ...
     ENDGAME = 6
     BOSS_EVERY_LATE = 2
-    HEALTH = 1.15               # health multiplies by this every rank, bosses included
+    HEALTH = 1.10               # health multiplies by this every rank, bosses included
     ALPHAS = (0.05, 0.2)        # share of zombies that are alphas: per rank, at most
     SPEED = (0.02, 0.2)         # how much faster every zombie is: per rank, at most
     DAMAGE = (0.1, 1.5)         # how much harder they hit you and the camp: per rank, at most
@@ -100,6 +106,15 @@ class WaveDirector(ArcadeDirector):
         if self.number > self.ENDGAME:
             return (self.number - self.ENDGAME) % self.BOSS_EVERY_LATE == 0
         return self.number % self.BOSS_EVERY == 0
+
+    @property
+    def heavies(self):
+        return sum(1 for z in self.world.zombies if z.alive and z.kind in self.HEAVY)
+
+    @property
+    def heavy_max(self):
+        first, most = self.HEAVY_MAX
+        return min(most, first + self.rank // 2)
 
     def ramp(self, per_rank_and_most):
         per_rank, most = per_rank_and_most
@@ -184,6 +199,9 @@ class WaveDirector(ArcadeDirector):
         kind, route = self.pick_kind(), self.next_route()
         armor_chance = self.composer.armor_chance_at(lvl) + self.theme.armor
         armor = random.random() < armor_chance * min(1.0, 1.5 * self.progress)
+        if kind in self.HEAVY and self.heavies >= self.heavy_max:
+            kind = self.RUNNER if random.random() < self.FILL_RUNNERS else "basic"
+            armor = armor or kind == "basic" and random.random() < self.FILL_ARMOR
         pack = kind == self.RUNNER and self.rank and random.random() < self.PACKS
         count = 3 if pack else 1
         if tunnel and tunnel.state == "open" and random.random() < 0.15:
