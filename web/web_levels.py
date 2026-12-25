@@ -13,7 +13,7 @@ from zombie_defense.engine.ui import Panel, Text, dim_image, select_frame, wrap
 from zombie_defense.game import world as world_module
 from zombie_defense.game.defenses import DefenseSpot
 from zombie_defense.game.hud import BLUE, DIM, GREEN, WHITE, Gauge
-from zombie_defense.game.pickups import BandagePickup
+from zombie_defense.game.pickups import BandagePickup, CoinPickup
 from zombie_defense.game.weapons import WEAPON_CLASSES, Knife
 from zombie_defense.game.world import World
 from zombie_defense.scenes import gameplay
@@ -89,6 +89,8 @@ UPGRADES = [
     Upgrade("sturdy", "DEFENSES", "+25% HEALTH", "TRAPS AND TURRETS LAST LONGER",
             lambda: AI.turret_base(5), 3),
     Upgrade("coins", "COINS", "+15%", "FROM EVERYTHING ZOMBIES DROP", AI.coin_bag, 3),
+    Upgrade("magnet", "COIN MAGNET", "+50% REACH", "COINS FLY TO YOU FROM FURTHER AWAY",
+            lambda: AI.coin(0), 3),
     Upgrade("builder", "BUILDER", "10% CHEAPER", "UPGRADES AND REPAIRS TOO",
             lambda: AI.defense_pad(True), 3),
     Upgrade("repair", "CAMP REPAIR", "+%d" % REPAIR, "CAMP HEALTH, RIGHT NOW", AI.tent_icon, 999),
@@ -201,6 +203,7 @@ class LevelPlayer(world_module.Player):
 world_module.Player = LevelPlayer
 
 _upgrade, _bandage = DefenseSpot.upgrade, BandagePickup.collect
+_reach = CoinPickup.magnet_radius
 _melee, _bullet = World.melee, World.spawn_bullet
 _coins, _cost = World.add_coins, World.build_cost
 
@@ -214,6 +217,10 @@ def upgrade(self, silent=False):
 def collect_bandage(self, player):
     self.heal = BandagePickup.heal + 15 * player.upgrades.count("bandages")
     return _bandage(self, player)
+
+
+def coin_reach(self):
+    return _reach * (1 + 0.5 * self.world.player.upgrades.count("magnet"))
 
 
 def melee(self, *args):
@@ -244,6 +251,7 @@ def build_cost(self, spot):
 
 
 DefenseSpot.upgrade, BandagePickup.collect = upgrade, collect_bandage
+CoinPickup.magnet_radius = property(coin_reach)
 World.melee, World.spawn_bullet = melee, spawn_bullet
 World.add_coins, World.build_cost = add_coins, build_cost
 
