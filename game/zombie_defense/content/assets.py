@@ -111,6 +111,13 @@ class Assets:
             }
         return self.parts["title"]
 
+    def worn_vest(self, angle):
+        """The body armor over the player, turned the same way. Made when it is first needed."""
+        if "worn_vest" not in self.parts:
+            buf, step = AC.worn_vest(), math.tau / C.DIRECTIONS
+            self.parts["worn_vest"] = [buf.rotated(i * step).to_photo() for i in range(C.DIRECTIONS)]
+        return self.parts["worn_vest"][dir_index(angle)]
+
     # ------------------------------------------------------------ building
     def _add(self, name, buf):
         self.buffers[name] = buf

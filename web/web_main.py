@@ -10,6 +10,7 @@ unchanged; the pieces that can't work in a browser are swapped here, before it l
 - rules        -> web_lives.py: three lives, and no healing in camp
 - weak spots   -> web_crits.py: a boss's next one comes after 3 hits, not 3 seconds
 - pacing       -> web_waves.py: hidden waves that overlap and build from easy to hard
+- levels       -> web_levels.py: pick one of three upgrades as your XP goes up
 - leaderboard  -> web_scores.py: one top 5 per map for all visitors, and the name box
 """
 import json
@@ -38,6 +39,7 @@ from zombie_defense.engine.app import App                       # noqa: E402
 from zombie_defense.engine.audio import AudioEngine, _SilentBackend  # noqa: E402
 import web_crits                                                # noqa: E402,F401
 import web_lives                                                # noqa: E402,F401
+import web_levels                                               # noqa: E402,F401
 import web_manual                                               # noqa: E402,F401
 import web_scores                                               # noqa: E402,F401
 import web_waves                                                # noqa: E402,F401
@@ -123,8 +125,8 @@ app_module.AudioEngine = WebAudio
 
 # ---------------------------------------------------------------- saving
 def _key(path):
-    """Scores made with the hidden waves are kept apart from the ones made before them."""
-    return path.name.replace("highscores", "highscores-waves")
+    """Scores made with level-ups are kept apart from the ones made before them."""
+    return path.name.replace("highscores", "highscores-levels")
 
 
 def _read(path):

@@ -16,6 +16,9 @@ from zombie_defense.engine.ui import Panel, Text
 from zombie_defense.scenes import arcade, gameplay
 
 
+SEASON = 2          # goes up when a change to the rules makes old scores unfair to compare
+
+
 class SharedScores:
     """Stands in for the game's HighScores. Requests are sent off and picked up by poll(), once a
     frame, so the game never stops to wait for the network."""
@@ -67,12 +70,12 @@ class SharedScores:
         self.waiting[what] = tkweb.bridge.request(what, json.dumps(body) if body else "")
 
     def refresh(self):
-        self.ask("scores")
+        self.waiting["scores"] = tkweb.bridge.request("scores?season=%d" % SEASON, "")
 
     def start_run(self, map_index):
         self.waiting.clear()
         self.run = self.unsent = self.place = self.local_place = None
-        self.ask("play", map=map_index, player=self.player, name=self.name)
+        self.ask("play", map=map_index, player=self.player, name=self.name, season=SEASON)
 
     def send_score(self):
         self.ask("score", run=self.run, **self.unsent)

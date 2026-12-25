@@ -6,7 +6,6 @@ from ..engine.ui import Text, Panel, Menu, MenuItem, wrap
 from ..game.weapons import WEAPON_CLASSES, MAIN_WEAPONS
 
 MEDKIT_COST = 100
-MEDKIT_MAX = 2                  # medkits you can carry
 VEST_COST = 200
 GRENADE_COST = 75
 GRENADE_MAX = 3
@@ -81,7 +80,7 @@ class ShopOverlay:
             c.itemconfigure(self.icon, image=a.img("medkit3"))
             p = self.world.player
             self.desc.set("PRESS H ANYWHERE TO HEAL TO FULL.")
-            self.stats.set("CARRYING %d / %d" % (p.medkits, MEDKIT_MAX))
+            self.stats.set("CARRYING %d / %d" % (p.medkits, p.max_medkits))
         elif key == "vest":
             c.itemconfigure(self.icon, image=a.img("vest3"))
             p = self.world.player
@@ -136,8 +135,8 @@ class ShopOverlay:
             self.describe()
             return
         if key == "medkit":
-            if p.medkits >= MEDKIT_MAX:
-                self.flash("YOU CAN ONLY CARRY %d MEDKITS" % MEDKIT_MAX)
+            if p.medkits >= p.max_medkits:
+                self.flash("YOU CAN ONLY CARRY %d MEDKITS" % p.max_medkits)
                 return
             if w.coins < MEDKIT_COST:
                 self.flash("NOT ENOUGH COINS")

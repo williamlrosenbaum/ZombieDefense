@@ -12,6 +12,7 @@ class Player(Entity):
     respawn_time = 5.0
     max_armor = 100
     vest_armor = 50                 # what one body armor vest adds
+    max_medkits = 2                 # medkits you can carry
 
     def __init__(self, world, x, y):
         super().__init__(world, x, y)
@@ -35,6 +36,7 @@ class Player(Entity):
         self.step_t = 0.0
         self.recoil = 0.0
         self.sprite = SpriteItem(world, "actor")
+        self.vest = SpriteItem(world, "actor")      # over it, while you wear body armor
         # sniper laser sight: a thin beam plus a dot where it lands
         self.laser = world.new_item("line", "projectile", fill="#ff2a2a", width=1)
         self.laser_dot = world.new_item("oval", "projectile", fill="#ff4040", outline="#ffb0b0")
@@ -126,7 +128,11 @@ class Player(Entity):
         self.world.effects.blood(self.x, self.y, None, 14, "#b01818")
         lost = self.world.drop_death_coins(self.x, self.y)
         self.world.events.append(("player_dead", lost))
+        self.hide()
+
+    def hide(self):
         self.sprite.hide()
+        self.vest.hide()
 
     @property
     def alive_player(self):
@@ -256,6 +262,10 @@ class Player(Entity):
         x = self.x + math.cos(self.aim) * kick
         y = self.y + math.sin(self.aim) * kick + bob
         self.sprite.set(a.rot("player_%s_%d" % (self.weapon.key, frame), self.aim), x, y)
+        if self.armor > 0:
+            self.vest.set(a.worn_vest(self.aim), x, y)
+        else:
+            self.vest.hide()
 
     def to_dict(self):
         return {"hp": self.hp, "pistol_mag": self.pistol.mag,

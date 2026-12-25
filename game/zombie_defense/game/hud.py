@@ -1,9 +1,9 @@
-"""Heads-up display: health (top-left), camp (top-centre), coins (top-right),
-wave (bottom-left), weapons and ammo (bottom-right), prompts and banners.
+"""Heads-up display. Small plates in the corners, so the map stays in view: health and armor
+(top-left), camp (top-centre) with the bosses under it, coins (top-right), wave or XP
+(bottom-left), weapons and items (bottom-right). Prompts and banners go in the middle.
 
-Every block sits on a slim gunmetal-and-brass plate (content/art_hud.py), the same look
-as the menu windows. Ranger Kate's radio box (game/radio.py) fills the gap between the
-wave plate and the weapon plate at the bottom."""
+The plates are drawn in content/art_hud.py, in the same look as the menu windows. Ranger
+Kate's radio box (game/radio.py) fills the gap between the two at the bottom."""
 import math
 
 from .. import config as C
@@ -24,10 +24,14 @@ DIM = (150, 160, 180)
 RED = (240, 80, 70)
 GREEN = (140, 230, 110)
 ARMOR = (138, 180, 232)
+BLUE = (150, 190, 255)
 
 HP_COL, HP_LOW = "#d83040", "#ff5a5a"
+ARMOR_COL = "#5a9cf0"
 CAMP_COL = "#e0aa30"
 MAG_COL, RELOAD_COL = "#e8c060", "#5aa8ff"
+BOSS_COLS = {"queen": ("#70c040", (150, 230, 120))}         # bar, name
+BOSS_COL = ("#b040c0", (230, 120, 230))
 
 
 def _hex_shade(color, f):
@@ -114,6 +118,10 @@ class Gauge:
                 self.c.move(item, dx, dy)
             self.x, self.y = x, y
 
+    def delete(self):
+        for item in self.items:
+            self.c.delete(item)
+
     def visible(self, flag):
         state = "normal" if flag else "hidden"
         for item in self.items:
@@ -121,6 +129,9 @@ class Gauge:
 
 
 class HUD:
+    xp_plate_h = 26                 # arcade: room for the XP
+    BOSSES_MAX = 4                  # health bars that fit in the strip
+
     def __init__(self, scene, world):
         self.scene = scene
         self.world = world
@@ -137,75 +148,70 @@ class HUD:
         def img(x, y, image, anchor="nw"):
             return c.create_image(x, y, anchor=anchor, image=image, tags=tags)
 
-        # ---- top-left: health
-        img(6, 6, HA.plate(300, 56))
-        img(14, 14, HA.socket(40, 40))
-        self.heart = img(34, 34, a.img("heart"), "center")
-        Text(c, tags, 62, 13, "HEALTH", DIM, 2)
-        self.hp_text = Text(c, tags, 298, 13, "100", WHITE, 2, "ne")
-        self.hp_bar = Gauge(c, tags, 62, 34, 228, 14, HP_COL)
-        self.armor_text = Text(c, tags, 238, 13, "", ARMOR, 2, "ne")
-        self.armor_bar = c.create_rectangle(-10, -10, -10, -10, fill="#8ab4e8", outline="", tags=tags)
-        # ---- top-centre: camp
+        # ---- top-left: health, and armor under it
+        img(6, 6, HA.plate(196, 44))
+        self.heart = img(22, 19, a.img("heart"), "center")
+        self.hp_bar = Gauge(c, tags, 40, 15, 112, 8, HP_COL)
+        self.hp_text = Text(c, tags, 196, 12, "100", WHITE, 2, "ne")
+        self.shield = img(22, 37, HA.shield(False), "center")
+        self.armor_bar = Gauge(c, tags, 40, 33, 112, 8, ARMOR_COL, segments=8)
+        self.armor_text = Text(c, tags, 196, 30, "0", DIM, 2, "ne")
+        # ---- top-centre: camp, and one strip under it that all bosses share
         cx = W // 2
-        img(cx - 176, 6, HA.plate(352, 56))
-        img(cx - 168, 14, HA.socket(40, 40))
-        img(cx - 148, 34, a.img("tent_icon"), "center")
-        Text(c, tags, cx - 120, 13, "CAMP", DIM, 2)
-        self.camp_text = Text(c, tags, cx + 166, 13, "500", WHITE, 2, "ne")
-        self.camp_bar = Gauge(c, tags, cx - 120, 34, 280, 14, CAMP_COL)
-        self.status = Text(c, tags, cx, 70, "", WHITE, 2, "n")
-        # up to two boss bars (Wasteland's last wave sends both bosses at once)
-        self.boss_plates, self.boss_labels, self.boss_bars = [], [], []
-        for i in range(2):
-            y = 96 + i * 58
-            self.boss_plates.append(c.create_image(cx - 260, y, anchor="nw", image=HA.plate(520, 52),
-                                                   state="hidden", tags=tags))
-            self.boss_labels.append(Text(c, tags, cx, y + 9, "", (230, 120, 230), 2, "n"))
-            bar = Gauge(c, tags, cx - 240, y + 30, 480, 12, "#b040c0", segments=20, trail=True)
-            bar.visible(False)
-            self.boss_bars.append(bar)
+        img(cx - 105, 6, HA.plate(210, 26))
+        img(cx - 88, 19, a.img("tent_icon"), "center")
+        self.camp_bar = Gauge(c, tags, cx - 68, 15, 120, 8, CAMP_COL)
+        self.camp_text = Text(c, tags, cx + 99, 12, "500", WHITE, 2, "ne")
+        self.status = Text(c, tags, cx, 40, "", WHITE, 2, "n")
+        self.boss_x = cx - 160
+        self.boss_plate = img(self.boss_x, 34, HA.plate(320, 26))
+        c.itemconfigure(self.boss_plate, state="hidden")
+        self.boss_label = Text(c, tags, self.boss_x + 10, 40, "", BOSS_COL[1], 2)
+        self.boss_bars = []
         # ---- top-right: coins
-        img(W - 206, 6, HA.plate(200, 56))
-        img(W - 198, 14, HA.socket(40, 40))
-        self.coin_icon = img(W - 178, 34, a.img("coin_0"), "center")
-        self.coin_text = Text(c, tags, W - 18, 20, "0", GOLD, 3, "ne")
+        img(W - 112, 6, HA.plate(106, 26))
+        self.coin_icon = img(W - 96, 19, a.img("coin_0"), "center")
+        self.coin_text = Text(c, tags, W - 14, 12, "0", GOLD, 2, "ne")
         self.coins_seen = None
         self.coin_spin = 0.0
-        self.coin_loss = Text(c, tags, W - 16, 68, "", RED, 2, "ne")   # -X after going down
+        self.coin_loss = Text(c, tags, W - 14, 40, "", RED, 2, "ne")   # -X after going down
         self.coin_loss_t = 0.0
-        self.fps = Text(c, tags, W - 16, 90, "", DIM, 2, "ne")
-        # ---- bottom-left: wave
-        img(6, H - 96, HA.plate(250, 90))
-        self.left_text = Text(c, tags, 18, H - 85, "", DIM, 2)
-        self.wave_text = Text(c, tags, 18, H - 64, "WAVE 1/15", WHITE, 4)
+        self.fps = Text(c, tags, W - 14, 60, "", DIM, 2, "ne")
+        # ---- bottom-left: wave, or XP in arcade
         self.pips = []
         self.pip_state = []
-        if world.mode != "arcade":
+        if world.mode == "arcade":
+            img(6, H - 6 - self.xp_plate_h, HA.plate(190, self.xp_plate_h))
+            self.wave_text = Text(c, tags, 16, H - self.xp_plate_h, "", WHITE, 2)
+        else:
+            img(6, H - 52, HA.plate(250, 46))
+            self.wave_text = Text(c, tags, 16, H - 46, "", WHITE, 2)
+            self.left_text = Text(c, tags, 246, H - 46, "", DIM, 2, "ne")
             n = world.mapdef.waves
-            step = min(16, 226 // n)
+            step = min(16, 230 // n)
             self.boss_waves = set(world.mapdef.bosses)
             for i in range(n):
-                self.pips.append(img(18 + i * step, H - 28, HA.pip("next", i + 1 in self.boss_waves)))
+                self.pips.append(img(16 + i * step, H - 24, HA.pip("next", i + 1 in self.boss_waves)))
                 self.pip_state.append(None)
-        # ---- bottom-right: items, weapon slots, ammo
-        img(W - 318, H - 136, HA.plate(312, 130))
-        Text(c, tags, W - 306, H - 125, "H", DIM, 2)
-        self.medkit_slots = [img(W - 290 + i * 30, H - 126, None) for i in range(2)]
-        Text(c, tags, W - 222, H - 125, "G", DIM, 2)
-        self.grenade_slots = [img(W - 206 + i * 24, H - 126, None) for i in range(3)]
-        self.weapon_name = Text(c, tags, W - 18, H - 124, "", WHITE, 2, "ne")
+        # ---- bottom-right: weapon slots, items, ammo
+        x, y = W - 264, H - 82
+        img(x, y, HA.plate(258, 76))
         self.sockets, self.slot_icons, self.slot_keys = [], [], []
         for i, key in enumerate(("1", "2", "3", "F")):
-            sx = W - 308 + i * 72
-            self.sockets.append(img(sx, H - 96, HA.socket(66, 38)))
-            self.slot_icons.append(img(sx + 33, H - 77, None, "center"))
-            self.slot_keys.append(Text(c, tags, sx + 3, H - 104, key, DIM, 2))
+            sx = x + 6 + i * 62
+            self.sockets.append(img(sx, y + 6, HA.socket(60, 30)))
+            self.slot_icons.append(img(sx + 30, y + 22, None, "center"))
+            self.slot_keys.append(Text(c, tags, sx + 4, y + 7, key, DIM, 2))
         c.itemconfigure(self.slot_icons[3], image=a.img("wicon_dim_knife"))
         self.slot_lit = [None] * 4
-        img(W - 306, H - 33, a.img("bullet_icon"), "w")
-        self.mag_bar = Gauge(c, tags, W - 290, H - 40, 120, 12, MAG_COL, segments=15, trail=False)
-        self.ammo_text = Text(c, tags, W - 18, H - 52, "", WHITE, 3, "ne")
+        self.items = []                             # (icon, count, picture) for medkits, grenades
+        for i, (key, name) in enumerate((("H", "medkit"), ("G", "grenade"))):
+            ix = x + 10 + i * 62
+            Text(c, tags, ix, y + 42, key, DIM, 2)
+            self.items.append((img(ix + 25, y + 49, None, "center"),
+                               Text(c, tags, ix + 40, y + 42, "", WHITE, 2), name))
+        self.ammo_text = Text(c, tags, x + 250, y + 42, "", WHITE, 2, "ne")
+        self.mag_bar = Gauge(c, tags, x + 10, y + 62, 238, 6, MAG_COL, segments=15, trail=False)
         # ---- centre: prompts, progress and banners
         self.prompt = Text(c, tags, W // 2, H - 150, "", GOLD, 2, "n")
         self.tip = Text(c, tags, W // 2, H - 176, "", DIM, 2, "n")
@@ -245,7 +251,7 @@ class HUD:
                 self.canvas.itemconfigure(self.band, state="hidden")
         if self.coin_spin > 0:
             self.coin_spin -= dt
-        for g in (self.hp_bar, self.camp_bar, *self.boss_bars):
+        for g in (self.hp_bar, self.armor_bar, self.camp_bar, *self.boss_bars):
             g.update(dt)
 
     def render(self):
@@ -258,17 +264,17 @@ class HUD:
         low = p.alive_player and p.hp <= 30
         self.hp_bar.set(p.hp / p.max_hp, HP_LOW if low else HP_COL)
         self.hp_text.set("%d" % p.hp, RED if low else WHITE)
-        self.armor_text.set("ARMOR %d" % math.ceil(p.armor) if p.armor > 0 else "")
-        frac = p.armor / p.max_armor
-        c.coords(self.armor_bar, *((62, 53, 62 + 228 * frac, 57) if frac > 0 else (-10, -10, -10, -10)))
+        worn = p.armor > 0
+        self.armor_bar.set(p.armor / p.max_armor)
+        self.armor_text.set("%d" % math.ceil(p.armor), ARMOR if worn else DIM)
+        c.itemconfigure(self.shield, image=HA.shield(worn))
         beat = low and (t % 0.8) < 0.12
         c.itemconfigure(self.heart, image=a.img("heart_big" if beat else "heart"))
         c.itemconfigure(self.low, state="normal" if low and (t % 0.8) < 0.3 else "hidden")
         c.itemconfigure(self.hurt, state="normal" if p.hurt_flash > 0 else "hidden")
-        for i, item in enumerate(self.medkit_slots):
-            c.itemconfigure(item, image=a.img("medkit" if i < p.medkits else "medkit_dim"))
-        for i, item in enumerate(self.grenade_slots):
-            c.itemconfigure(item, image=a.img("grenade" if i < p.grenades else "grenade_dim"))
+        for (icon, count, name), have in zip(self.items, (p.medkits, p.grenades)):
+            c.itemconfigure(icon, image=a.img(name if have else name + "_dim"))
+            count.set("%d" % have, WHITE if have else DIM)
         if not p.alive_player:
             self.dead_text.set(self.down_text(p))
         else:
@@ -288,19 +294,7 @@ class HUD:
         elif wm.state == "active":
             self.status.set("")
             self.tip.set("")
-        bosses = [z for z in w.zombies if z.is_boss and z.alive][:2]
-        for i in range(2):
-            if i < len(bosses):
-                b = bosses[i]
-                queen = b.kind == "queen"
-                self.boss_labels[i].set(b.title, (150, 230, 120) if queen else (230, 120, 230))
-                c.itemconfigure(self.boss_plates[i], state="normal")
-                self.boss_bars[i].visible(True)
-                self.boss_bars[i].set(b.hp / b.max_hp, "#70c040" if queen else "#b040c0")
-            else:
-                self.boss_labels[i].set("")
-                c.itemconfigure(self.boss_plates[i], state="hidden")
-                self.boss_bars[i].visible(False)
+        self.render_bosses([z for z in w.zombies if z.is_boss and z.alive])
         self.render_ammo_warning(p)
         # coins: the coin spins when you pick some up
         if self.coins_seen is not None and w.coins > self.coins_seen:
@@ -312,14 +306,13 @@ class HUD:
         self.fps.set("FPS %d" % self.scene.app.fps if self.scene.app.settings["show_fps"] else "")
         # wave (campaign) or XP (arcade)
         if w.mode == "arcade":                       # XP only: no timer, no levels on screen
-            self.wave_text.set("XP %d" % w.stats["xp"])
-            self.left_text.set("ARCADE - GET READY" if wm.state == "build" else "ARCADE", (150, 190, 255))
+            self.wave_text.set("XP %d" % w.stats["xp"], BLUE)
         else:
             self.wave_text.set("WAVE %d/%d" % (wm.wave, w.mapdef.waves))
             if wm.state == "active":
-                self.left_text.set("ZOMBIES LEFT %d" % wm.remaining, DIM)
+                self.left_text.set("%d LEFT" % wm.remaining, DIM)
             elif wm.state == "build":
-                self.left_text.set("BUILD PHASE", GREEN)
+                self.left_text.set("BUILD", GREEN)
             else:
                 self.left_text.set("ALL CLEAR", GOLD)
             self.render_pips(wm, t)
@@ -340,6 +333,25 @@ class HUD:
         else:
             self.progress.visible(False)
             self.progress_label.set("")
+
+    def render_bosses(self, bosses):
+        """Every boss on the map shares one strip, so two or three take no more room than one."""
+        c, n = self.canvas, min(len(bosses), self.BOSSES_MAX)
+        if n != len(self.boss_bars):
+            for bar in self.boss_bars:
+                bar.delete()
+            c.itemconfigure(self.boss_plate, state="normal" if n else "hidden")
+            label_w = 146 if n == 1 else 116        # the name, or how many there are
+            each = (320 - label_w - 4) // max(1, n)
+            self.boss_bars = [Gauge(c, self.scene.tags("hud"), self.boss_x + label_w + i * each, 43,
+                                    (each - 12) // 2 * 2, 8, BOSS_COL[0], segments=12 // n)
+                              for i in range(n)]
+        for boss, bar in zip(bosses, self.boss_bars):
+            bar.set(boss.hp / boss.max_hp, BOSS_COLS.get(boss.kind, BOSS_COL)[0])
+        if n == 1:
+            self.boss_label.set(bosses[0].title, BOSS_COLS.get(bosses[0].kind, BOSS_COL)[1])
+        else:
+            self.boss_label.set("%d BOSSES" % len(bosses) if n else "", WHITE)
 
     def down_text(self, p):
         return "YOU ARE DOWN - BACK IN %d" % (int(p.respawn_left) + 1)
@@ -372,10 +384,9 @@ class HUD:
             lit = on and key is not None
             if lit != self.slot_lit[i]:
                 self.slot_lit[i] = lit
-                c.itemconfigure(self.sockets[i], image=HA.socket(66, 38, lit))
+                c.itemconfigure(self.sockets[i], image=HA.socket(60, 30, lit))
             self.slot_keys[i].set(str(slot) if have else "", GOLD if on else DIM)
         wpn = p.weapon
-        self.weapon_name.set(wpn.name)
         reserve = "∞" if wpn.infinite else "%d" % wpn.reserve
         self.ammo_text.set("%d / %s" % (wpn.mag, reserve), RED if wpn.mag == 0 else WHITE)
         if wpn.reloading:

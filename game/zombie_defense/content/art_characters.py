@@ -104,6 +104,21 @@ def player_sprite(weapon="pistol", frame=0):
     return _with_shadow(buf, 9)
 
 
+def worn_vest():
+    """Body armor drawn over the player: blue shoulder plates and a back plate."""
+    buf = PixelBuffer(28, 28)
+    cx, cy = 13, 14
+    for side in (-1, 1):
+        y = cy + 0.5 + side * 5.6
+        buf.ellipse(cx - 0.5, y, 3.6, 2.5, "#1c3658")
+        buf.ellipse(cx - 0.5, y, 2.7, 1.7, "#5a92d8")
+        buf.rect(cx - 2, int(y) - (side > 0), 3, 1, "#c4dcfa")
+    buf.rect(cx - 6, cy - 3, 3, 8, "#1c3658")
+    buf.rect(cx - 5, cy - 2, 2, 6, "#5a92d8")
+    buf.rect(cx - 5, cy - 2, 1, 6, "#8ab4e8")
+    return buf
+
+
 # ---------------------------------------------------------------- zombies
 ZOMBIE_LOOKS = {
     # kind: canvas, shoulders (rx, ry), skin, shirt, hair, arm length, head radius

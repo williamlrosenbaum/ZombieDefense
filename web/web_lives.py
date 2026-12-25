@@ -43,7 +43,7 @@ class LivesPlayer(Player):
     def render(self):
         super().render()
         if self.safe_left > 0 and self.safe_left % 0.24 < 0.1:
-            self.sprite.hide()                      # blinks while protected
+            self.hide()                             # blinks while protected
 
 
 class LivesHUD(HUD):
@@ -56,9 +56,9 @@ class LivesHUD(HUD):
             heart = self.assets.buffers["heart"]
             images["life"] = heart.to_photo(C.SCALE)
             images["life_lost"] = heart.tinted("#30343c", 0.85).to_photo(C.SCALE)
-        c.create_image(6, 66, anchor="nw", image=HA.plate(174, 36), tags=tags)
-        Text(c, tags, 18, 77, "LIVES", DIM, 2)
-        self.life_icons = [c.create_image(94 + i * 26, 76, anchor="nw", image=images["life"], tags=tags)
+        c.create_image(6, 52, anchor="nw", image=HA.plate(140, 26), tags=tags)
+        Text(c, tags, 14, 58, "LIVES", DIM, 2)
+        self.life_icons = [c.create_image(80 + i * 20, 57, anchor="nw", image=images["life"], tags=tags)
                            for i in range(LIVES)]
 
     def render(self):

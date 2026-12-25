@@ -103,6 +103,21 @@ def gauge_glass(w, h, segments):
 
 
 @_cached
+def shield(on):
+    """The armor icon (18 x 18): a blue shield, grey while you wear no armor."""
+    b = PixelBuffer(9, 9)
+    rows = ["#######", "#######", "#######", "#######", ".#####.", "..###..", "...#..."]
+    for y, row in enumerate(rows):
+        for x, ch in enumerate(row):
+            if ch == "#":
+                b.set(x + 1, y + 1, "#5a9cf0" if x < 3 else "#35639c")
+    b.rect(1, 1, 7, 1, "#c4dcfa")
+    b.rect(4, 1, 1, 7, "#c4dcfa")
+    b = b.outline(_OUTLINE)
+    return (b if on else b.tinted("#30343c", 0.8)).to_photo()
+
+
+@_cached
 def pip(state, boss=False):
     """One wave marker (12 x 12): done (green), now (gold), next (dark). Boss waves are red
     diamonds."""
