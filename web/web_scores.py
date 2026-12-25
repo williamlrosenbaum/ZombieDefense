@@ -16,7 +16,7 @@ from zombie_defense.engine.ui import Panel, Text
 from zombie_defense.scenes import arcade, gameplay
 
 
-SEASON = 2          # goes up when a change to the rules makes old scores unfair to compare
+SEASON = 1          # raise it to start a new leaderboard; the old scores are kept
 
 
 class SharedScores:

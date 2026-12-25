@@ -125,8 +125,8 @@ app_module.AudioEngine = WebAudio
 
 # ---------------------------------------------------------------- saving
 def _key(path):
-    """Scores made with level-ups are kept apart from the ones made before them."""
-    return path.name.replace("highscores", "highscores-levels")
+    """Scores made with the hidden waves are kept apart from the ones made before them."""
+    return path.name.replace("highscores", "highscores-waves")
 
 
 def _read(path):
