@@ -38,7 +38,6 @@ class Zombie(Entity):
     blood = "#8a1010"
     death_sound = "zombie_die"
     is_boss = False
-    xp_mult = 1.0
     smashes_defenses = False    # only the Bomber goes after defenses
     RETURN_WINDOW = 320.0       # px of road either side of where it left, searched on return
 
@@ -456,6 +455,19 @@ class BeefyZombie(Zombie):
     can_chase = False           # too big to leave the road: plan around it
 
 
+class AlphaZombie(Zombie):
+    """A bigger walker: twice the health, a bit faster, hits harder. Only the web demo sends
+    them out, late in a run."""
+
+    kind, title = "alpha", "ALPHA"
+    base_hp, speed, damage = 80, 52.0, 12
+    camp_dps = 4.5
+    coins, no_coin_chance = (10, 10), 0.5
+    radius = 12.0
+    ammo_drop = 0.15
+    knock_resist = 1.5
+
+
 class RiotZombie(Zombie):
     kind, title = "riot", "RIOT"
     base_hp, speed, damage = 120, 38.0, 10
@@ -690,4 +702,4 @@ class QueenZombie(BossZombie):
 
 ZOMBIE_CLASSES = {cls.kind: cls for cls in (BasicZombie, RangedZombie, CrawlerZombie,
                                             FastZombie, BomberZombie, BloaterZombie, BeefyZombie, RiotZombie,
-                                            BossZombie, QueenZombie)}
+                                            AlphaZombie, BossZombie, QueenZombie)}

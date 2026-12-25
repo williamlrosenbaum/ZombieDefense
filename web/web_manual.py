@@ -52,7 +52,7 @@ PAGES = [
             ("YOUR XP IS YOUR SCORE. EVERY KILL GIVES XP AT ONCE.", G),
             ("", W),
             ("WALKER 10   RUNNER 15   CRAWLER 15   SPITTER 20", W),
-            ("BLOATER 30   BOMBER 35   BRUTE 50   RIOT 60", W),
+            ("ALPHA 20   BLOATER 30   BOMBER 35   BRUTE 50   RIOT 60", W),
             ("ABOMINATION 500   BROOD QUEEN 750", W),
             ("", W),
             ("ARMOR ADDS HALF AGAIN, AND EVERY ZOMBIE IS WORTH", W),
@@ -90,8 +90,8 @@ PAGES = [
     ("ZOMBIES  2/2", _game["ZOMBIES  2/2"][:-1] + [
         ("armor", [("ARMOR", G), ("THE LONGER YOU LAST, THE MORE ZOMBIES WEAR ARMOR.", W),
                    ("THE BLUE BAR MUST BREAK FIRST. MORE COINS.", W)]),
-        ("portrait_basic", [("MUTANTS", R), ("LAST LONG ENOUGH AND SOME GLOW RED: FASTER,", W),
-                            ("STRONGER AND TOUGHER, BUT WORTH TWICE AS MUCH.", W)]),
+        ("portrait_alpha", [("ALPHA", R), ("SHOWS UP ONCE YOU LAST LONG ENOUGH. A BIT FASTER", W),
+                            ("THAN A WALKER, TWICE AS TOUGH AND HITS HARDER.", W)]),
     ]),
     ("BOSSES", [(icon, lines) if icon != "crit_0" else
                 (icon, [("WEAK SPOT", G), ("EVERY BOSS HAS A GLOWING TARGET. HIT IT FOR 4X", W),
