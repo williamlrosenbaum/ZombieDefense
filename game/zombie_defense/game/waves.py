@@ -207,7 +207,7 @@ class WaveManager:
 
 # XP for each kind of zombie in arcade mode (tougher zombies are worth more)
 XP = {"basic": 10, "fast": 15, "crawler": 15, "ranged": 20, "bomber": 35, "bloater": 30, "beefy": 50,
-      "riot": 60, "boss": 500, "queen": 750}
+      "riot": 60, "alpha": 20, "boss": 500, "queen": 750}
 
 
 class ArcadeDirector:

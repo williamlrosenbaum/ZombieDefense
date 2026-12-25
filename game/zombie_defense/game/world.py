@@ -142,7 +142,6 @@ class World:
         """Arcade XP: given straight away on a kill. Tougher zombies are worth more,
         armor adds half again, and every difficulty level adds 10%."""
         xp = XP.get(z.kind, 10) * (1.5 if z.armored else 1.0) * (1.0 + 0.1 * (self.waves.level - 1))
-        xp *= z.xp_mult
         xp = int(round(xp))
         before = self.stats["xp"]
         self.stats["xp"] += xp

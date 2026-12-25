@@ -121,6 +121,8 @@ ZOMBIE_LOOKS = {
                   arm=8, head=4.2),
     "riot": dict(size=28, rx=5.0, ry=8.0, skin="#7a9a6a", shirt="#2a3550", hair="#1c2233",
                  arm=6, head=3.8),
+    "alpha": dict(size=28, rx=5.4, ry=9.0, skin="#a9c6b4", shirt="#6a2f7a", hair="#e4e4dc",
+                  arm=9, head=4.0),
     "bomber": dict(size=24, rx=4.4, ry=6.8, skin="#9ab07a", shirt="#4a4438", hair="#2a2418",
                    arm=7, head=3.4),
     "boss": dict(size=44, rx=10.0, ry=16.0, skin="#7a5a8a", shirt="#4a2a40", hair="#2a1a2a",
@@ -129,7 +131,8 @@ ZOMBIE_LOOKS = {
                   arm=9, head=5.0),
 }
 PANTS = {"basic": "#3a3a44", "ranged": "#4a4030", "fast": "#2a2a30", "bomber": "#3a3428",
-         "beefy": "#34302a", "riot": "#1c2436", "bloater": "#4a5a24", "boss": "#3a2030"}
+         "beefy": "#34302a", "riot": "#1c2436", "bloater": "#4a5a24", "boss": "#3a2030",
+         "alpha": "#2a2430"}
 
 
 def _queen_body(buf, cx, cy, frame, rng):
@@ -218,7 +221,7 @@ def _head(buf, kind, hx, hy, r, skin, hair, rng):
                 buf.set(xx, yy, hair if rng.random() < 0.8 else shade(hair, 1.4))
     for yy in range(int(hy - 1), int(hy + 1) + 1):            # brow
         buf.set(hx + r * 0.5, yy, shade(skin, 0.8))
-    eye = "#ff3020" if kind in ("fast", "boss") else "#e8e040"
+    eye = "#ff3020" if kind in ("fast", "boss", "alpha") else "#e8e040"
     if kind == "boss":
         eye = "#ffe040"
     ey = max(1, int(r * 0.5))
@@ -306,6 +309,11 @@ def _zombie_body(kind, frame=0, armored=False, shield=True):
                 _dome(buf, cx, cy + side * 6, 3, 3, shade(skin, 0.95), dark=0.8)
                 buf.line(cx - 1, cy + side * 5, cx + 1, cy + side * 7, shade(skin, 0.6))
             buf.line(cx - 3, cy - 8, cx + 3, cy + 8, "#3a3020")    # a strap
+        if kind == "alpha":
+            for side in (-1, 1):                               # bulging shoulders, purple veins
+                _dome(buf, cx, cy + side * 6, 3.2, 3.2, skin, light=1.2, dark=0.8)
+                buf.line(cx - 2, cy + side * 7, cx, cy + side * 5, "#8a3aa8")
+                buf.set(cx + 1, cy + side * 6, "#8a3aa8")
         if kind == "boss":
             for i in range(5):                              # bone spikes on the back
                 sy = cy - 12 + i * 6
@@ -318,7 +326,7 @@ def _zombie_body(kind, frame=0, armored=False, shield=True):
         hx = cx + (2 if size < 30 else 3)
         if kind == "fast":
             hx = cx + 3
-        if kind in ("basic", "ranged", "bomber", "beefy", "boss"):
+        if kind in ("basic", "ranged", "bomber", "beefy", "alpha", "boss"):
             hy = cy + loll * (1 if size < 40 else 1.5)
 
     r = look["head"]

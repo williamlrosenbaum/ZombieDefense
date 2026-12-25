@@ -7,7 +7,7 @@ from ..engine.pixels import PixelBuffer
 from . import art_characters as AC
 from . import art_items as AI
 
-ZOMBIE_KINDS = ["basic", "ranged", "fast", "crawler", "bomber", "bloater", "beefy", "riot", "boss",
+ZOMBIE_KINDS = ["basic", "ranged", "fast", "crawler", "bomber", "bloater", "beefy", "riot", "alpha", "boss",
                 "queen"]
 WEAPON_KINDS = ["pistol", "smg", "shotgun", "rifle", "sniper", "lmg"]
 FACING_ANGLE = {"r": 0.0, "d": math.pi / 2, "l": math.pi, "u": -math.pi / 2}
