@@ -1,7 +1,8 @@
-"""The demo's upgrade trees. At set amounts of XP the game holds still and the player moves one
-step outward in a tree: first a tree, then one of its two branches, then one of two upgrades, and
-at the end the branch's special ability. Every choice locks the others for the rest of the run.
-T shows all the trees (web_tree.py). Importing this file switches it on; the desktop game has none.
+"""The demo's upgrade trees. At set amounts of XP the game holds still and the player picks one of
+three cards: the next step in two different trees, or something to use right away. Every tree can
+be climbed to its third step, but only one of them to its end, the special ability. Inside a tree,
+taking one of two steps locks the other. T shows all the trees (web_tree.py). Importing this file
+switches it on; the desktop game has none.
 
 To change what a step gives: its words are in TREES, and has("its key") is checked where it works."""
 import math
@@ -14,15 +15,17 @@ from zombie_defense.engine.scene import Scene
 from zombie_defense.engine.ui import Panel, Text, dim_image, select_frame, wrap
 from zombie_defense.game import world as world_module
 from zombie_defense.game.defenses import DefenseSpot, ShotgunTrap, Turret
-from zombie_defense.game.hud import DIM, GREEN, WHITE, Gauge
-from zombie_defense.game.pickups import BandagePickup, CoinPickup
+from zombie_defense.game.hud import DIM, GREEN, RED, WHITE, Gauge
+from zombie_defense.game.pickups import BandagePickup, CoinPickup, GrenadePickup
 from zombie_defense.game.projectiles import Bullet
 from zombie_defense.game.weapons import WEAPON_CLASSES, Knife
 from zombie_defense.game.world import World
 from zombie_defense.game.zombies import Zombie
 from zombie_defense.scenes import gameplay
 
-STEPS = [1000, 5000, 12000, 30000]      # the XP for the tree, branch, upgrade and special ability
+CHOICES = [1000, 5000, 12000, 20000, 30000]     # the XP for each choice ...
+CHOICE_STEP = 10000                             # ... and after those, one every this many
+END = 4                                         # steps in a tree; the last is the special ability
 
 LUCKY = 0.15                    # chance of double damage
 SPIKES, SPIKES_REACH = 40, 45   # damage to a zombie that hits your armor, if it is this close
@@ -33,6 +36,13 @@ SHOCK_RADIUS, SHOCK_DAMAGE, SHOCK_SLOW = 70, 8, 0.75    # damage a second, and s
 REGROW, REGROW_WAIT = 5, 4.0    # armor a second, after this many seconds without a hit
 SECOND_WIND = 180.0             # seconds before it works again
 MEND_SPOT, MEND_CAMP = 4, 1     # health a second
+COIN_CARD, CAMP_CARD = 400, 250 # what the cards you use right away give
+
+
+def choice_xp(n):
+    """The XP for choice number n, counted from 0."""
+    past = n - len(CHOICES) + 1
+    return CHOICES[-1] + CHOICE_STEP * past if past > 0 else CHOICES[n]
 
 
 # ---------------------------------------------------------------- the trees
@@ -160,20 +170,95 @@ TREES = [
                 Node("skin", "THICK SKIN", "+30 HEALTH", "MORE MAX HEALTH", _plus_heart),
                 Node("knockout", "KNOCKOUT", "BIG KNOCKBACK", "THE KNIFE SENDS ZOMBIES FLYING", _swirl))),
 ]
+
+
+def steps_of(tree):
+    return [tree] + [n for b in tree.kids for n in (b, *b.kids, b.ability)]
+
+
+def tree_of(node):
+    return next(t for t in TREES if node in steps_of(t))
+
+
+def rival(node):
+    """The step that locks when this one is taken, or None."""
+    for parent in steps_of(tree_of(node)):
+        if node in parent.kids:
+            return next(k for k in parent.kids if k is not node)
+    return None
+
+
 COLORS = {"gunner": (255, 150, 140), "engineer": (120, 205, 245), "survivor": (150, 225, 120),
           "brawler": (255, 215, 100)}
 
 
+class Supply:
+    """A card to use right away. `useful` says if it would do anything now."""
+
+    def __init__(self, key, name, gives, about, icon, useful, use):
+        self.key, self.name, self.gives, self.about = key, name, gives, about
+        self.icon, self.useful, self.use = icon, useful, use
+
+
+def _heal(p):
+    p.hp = p.max_hp
+
+
+def _armor(p):
+    p.armor = p.max_armor
+
+
+def _medkits(p):
+    p.medkits = p.max_medkits
+
+
+def _grenades(p):
+    p.grenades = GrenadePickup.MAX
+
+
+def _coin_card(p):
+    p.world.coins += COIN_CARD
+
+
+def _fix_all(p):
+    for spot in p.world.spots:
+        if spot.damaged:
+            spot.repair()
+
+
+SUPPLIES = [
+    Supply("coins", "COINS", "+%d COINS" % COIN_CARD, "TO SPEND RIGHT NOW", lambda: AI.coin(0),
+           lambda p: True, _coin_card),
+    Supply("health", "PATCH UP", "FULL HEALTH", "RIGHT NOW", AI.heart,
+           lambda p: p.hp <= p.max_hp * 0.7, _heal),
+    Supply("armor", "FRESH VEST", "FULL ARMOR", "RIGHT NOW", AI.vest,
+           lambda p: p.armor <= p.max_armor * 0.6, _armor),
+    Supply("medkits", "MEDICAL BAG", "FULL MEDKITS", "AS MANY AS YOU CAN CARRY", AI.medkit,
+           lambda p: p.medkits < p.max_medkits, _medkits),
+    Supply("grenades", "GRENADE BOX", "%d GRENADES" % GrenadePickup.MAX, "AS MANY AS YOU CAN CARRY",
+           AI.grenade, lambda p: p.grenades < GrenadePickup.MAX - 1, _grenades),
+    Supply("camp", "CAMP REPAIR", "+%d CAMP" % CAMP_CARD, "FIXES UP THE CAMP RIGHT NOW", AI.tent_icon,
+           lambda p: p.world.camp.hp <= p.world.camp.max_hp - 100,
+           lambda p: p.world.camp.repair(CAMP_CARD)),
+    Supply("fix", "REPAIR CREW", "FIX DEFENSES", "EVERY TRAP AND TURRET, BROKEN ONES TOO", _wrench,
+           lambda p: sum(s.damaged for s in p.world.spots) >= 2, _fix_all),
+]
+
+
 class Upgrades:
-    """The path the player has taken in this run."""
+    """What the player has picked in this run."""
 
     def __init__(self, player):
         self.player, self.world = player, player.world
-        self.path = []
+        self.picks = 0                          # choices made, supplies too
+        self.paths = {tree.key: [] for tree in TREES}
         self.keys = set()
-        self.spare_coins = 0.0          # parts of a coin, kept until they make a whole one
+        self.last_tree = None                   # the tree that was climbed last
+        self.cards = []                         # the three to choose from now
+        self.passed = set()                     # keys of tree cards offered last time but not taken
+        self.spare_coins = 0.0                  # parts of a coin, kept until they make a whole one
         self.shots = 0
-        self.calm = 0.0                 # seconds since something last hurt you
+        self.calm = 0.0                         # seconds since something last hurt you
         self.wind_left = 0.0
         self.shock_t = 0.0
 
@@ -182,30 +267,63 @@ class Upgrades:
 
     @property
     def due(self):
-        return len(self.path) < len(STEPS) and self.world.stats["xp"] >= STEPS[len(self.path)]
+        return self.world.stats["xp"] >= choice_xp(self.picks)
 
     @property
     def progress(self):
-        """How far it is to the next step, 0 to 1."""
-        done = len(self.path)
-        if done == len(STEPS):
-            return 1.0
-        last = STEPS[done - 1] if done else 0
-        return (self.world.stats["xp"] - last) / (STEPS[done] - last)
+        """How far it is to the next choice, 0 to 1."""
+        last = choice_xp(self.picks - 1) if self.picks else 0
+        return (self.world.stats["xp"] - last) / (choice_xp(self.picks) - last)
+
+    @property
+    def finished(self):
+        """The tree whose end was reached, or None."""
+        return next((t for t in TREES if len(self.paths[t.key]) == END), None)
+
+    @property
+    def main_tree(self):
+        """The tree climbed furthest, or None."""
+        best = max(TREES, key=lambda t: (len(self.paths[t.key]), t is self.last_tree))
+        return best if self.paths[best.key] else None
+
+    def next_steps(self, tree):
+        """The steps that can be taken in this tree now."""
+        path = self.paths[tree.key]
+        if not path:
+            return [tree]
+        if len(path) < END - 1:
+            return path[-1].kids
+        return [path[1].ability] if len(path) == END - 1 and not self.finished else []
 
     def offer(self):
-        """The steps that are open now."""
-        done = len(self.path)
-        if done == 0:
-            return TREES
-        if done < 3:
-            return self.path[-1].kids
-        return [self.path[1].ability] if done == 3 else []
+        """Three cards: the next step in two trees, one of them the tree climbed furthest, and a
+        supply. They stay the same until one is taken."""
+        if not self.cards:
+            trees = [t for t in TREES if self.next_steps(t)]
+            random.shuffle(trees)
+            trees.sort(key=lambda t: (len(self.paths[t.key]), t is self.last_tree), reverse=True)
+            rest = trees[1:]
+            random.shuffle(rest)
+            for tree in trees[:1] + rest[:1]:
+                steps = self.next_steps(tree)
+                # of two steps, the one that was not on the last cards comes first
+                self.cards.append(min(steps, key=lambda s: (s.key in self.passed, random.random())))
+            useful = [s for s in SUPPLIES if s.useful(self.player)]
+            self.cards += random.sample(useful, min(3 - len(self.cards), len(useful)))
+        return self.cards
 
-    def take(self, node):
-        self.path.append(node)
-        self.keys.add(node.key)
-        key, p = node.key, self.player
+    def take(self, card):
+        self.passed = {c.key for c in self.cards if c is not card}
+        self.cards = []
+        self.picks += 1
+        if isinstance(card, Supply):
+            card.use(self.player)
+            return
+        tree = tree_of(card)
+        self.paths[tree.key].append(card)
+        self.last_tree = tree
+        self.keys.add(card.key)
+        key, p, has = card.key, self.player, self.has
         if key in ("survivor", "skin"):
             more = 25 if key == "survivor" else 30
             p.max_hp += more
@@ -216,18 +334,12 @@ class Upgrades:
         elif key == "medic":
             p.max_medkits += 1
             p.medkits += 1
-        elif key == "feet":
-            p.speed = type(p).speed * 1.1
-        elif key == "sprint":
-            p.speed = type(p).speed * 1.12
-        elif key == "brawler":
-            p.knife.damage = Knife.damage * 1.75
-        elif key == "berserker":
-            p.knife.cooldown_time = Knife.cooldown_time / 1.4
-        elif key == "blade":
-            p.knife.reach = Knife.reach * 1.35
         elif key == "whirl":
             p.knife.arc = math.pi
+        p.speed = type(p).speed * (1.1 if has("feet") else 1) * (1.12 if has("sprint") else 1)
+        p.knife.damage = Knife.damage * (1.75 if has("brawler") else 1)
+        p.knife.cooldown_time = Knife.cooldown_time / (1.4 if has("berserker") else 1)
+        p.knife.reach = Knife.reach * (1.35 if has("blade") else 1)
         for gun in [p.pistol] + p.mains():
             self.tune_gun(gun)
         for spot in self.world.spots:
@@ -443,13 +555,14 @@ def take_damage(self, amount, from_angle=None, knock=0.0, kind="bullet", pierce_
 DefenseSpot.upgrade, DefenseSpot.render, BandagePickup.collect = upgrade, render_spot, collect_bandage
 CoinPickup.magnet_radius = property(coin_reach)
 World.add_coins, World.spawn_bullet, World.melee = add_coins, spawn_bullet, melee
+World.xp_milestone = lambda self, mark: None        # the cards replace the loot box every 2500 XP
 Bullet.blast, Bullet.update, Turret.fire = False, fly, fire
 Knife.swing, Zombie.take_damage = swing, take_damage
 
 
 # ---------------------------------------------------------------- on screen
 class TreeHUD(gameplay.HUD):
-    """Under the XP: how many steps you have taken, and a bar that fills up to the next one."""
+    """Under the XP: how many choices you have made, and a bar that fills up to the next one."""
 
     xp_plate_h = 46
 
@@ -462,22 +575,17 @@ class TreeHUD(gameplay.HUD):
     def render(self):
         super().render()
         ups = self.world.player.upgrades
-        done = len(ups.path)
-        self.level_text.set("LVL %d" % (done + 1) if done < len(STEPS) else "MAX",
-                            COLORS[ups.path[0].key] if done else WHITE)
+        tree = ups.main_tree
+        self.level_text.set("LVL %d" % (ups.picks + 1), COLORS[tree.key] if tree else WHITE)
         self.level_bar.set(ups.progress)
 
 
-class StepScene(Scene):
-    """The steps that are open now, as cards over the frozen game. One has to be picked."""
+class ChoiceScene(Scene):
+    """Three cards over the frozen game. One has to be picked."""
 
     transparent = True
     LOCK = 0.5                  # seconds before a card can be picked, so a stray shot doesn't
-    WIDTHS = {4: 236, 2: 300, 1: 340}
-    H, GAP, Y = 276, 14, 262
-    HEADINGS = ["CHOOSE A TREE", "CHOOSE A BRANCH", "CHOOSE AN UPGRADE", "SPECIAL ABILITY"]
-    WARNINGS = ["THE OTHER THREE LOCK FOR THIS RUN", "THE OTHER ONE LOCKS FOR THIS RUN",
-                "THE OTHER ONE LOCKS FOR THIS RUN", "YOU REACHED THE END OF THE TREE"]
+    W, H, GAP, Y = 300, 286, 22, 256
 
     def __init__(self, app, game):
         super().__init__(app)
@@ -487,40 +595,52 @@ class StepScene(Scene):
         self.audio.music.set_volume(self.audio.music_volume * 0.4)
         self.audio.sfx("sting_clear")
         self.image(0, 0, dim_image(150))
-        cx, tags, step = C.SCREEN_W // 2, self.tags(), len(self.upgrades.path)
-        Text(self.canvas, tags, cx, 150, self.HEADINGS[step], C.UI_GOLD, 5, "n", gradient=True)
-        Text(self.canvas, tags, cx, 212, self.WARNINGS[step], WHITE, 2, "n")
+        cx, tags = C.SCREEN_W // 2, self.tags()
+        Text(self.canvas, tags, cx, 144, "LEVEL %d" % (self.upgrades.picks + 2), C.UI_GOLD, 5, "n",
+             gradient=True)
         self.offer = self.upgrades.offer()
         n = len(self.offer)
-        self.w = self.WIDTHS[n]
-        left = cx - (n * self.w + (n - 1) * self.GAP) // 2
-        self.xs = [left + i * (self.w + self.GAP) for i in range(n)]
-        self.icons = [node.icon().to_photo(3) for node in self.offer]
-        for i, node in enumerate(self.offer):
-            self.draw_card(self.xs[i], i, node)
-        self.frame = self.image(0, 0, select_frame(self.w + 12, self.H + 12))
-        keys = "ENTER OR CLICK: TAKE IT" if n == 1 else "CLICK A CARD, OR PRESS %s OR %d" % (
-            ", ".join(str(i) for i in range(1, n)), n)
-        Text(self.canvas, tags, cx, self.Y + self.H + 22, keys + "     T: SEE ALL THE TREES", DIM, 2, "n")
+        Text(self.canvas, tags, cx, 208, "CLIMB A TREE, OR TAKE SOMETHING TO USE NOW", WHITE, 2, "n")
+        left = cx - (n * self.W + (n - 1) * self.GAP) // 2
+        self.xs = [left + i * (self.W + self.GAP) for i in range(n)]
+        self.icons = [card.icon().to_photo(3) for card in self.offer]
+        for i, card in enumerate(self.offer):
+            self.draw_card(self.xs[i], i, card)
+        self.frame = self.image(0, 0, select_frame(self.W + 12, self.H + 12))
+        Text(self.canvas, tags, cx, self.Y + self.H + 22,
+             "CLICK A CARD, OR PRESS ITS NUMBER     T: SEE ALL THE TREES", DIM, 2, "n")
         self.index = 0
         self.point(0)
 
-    def draw_card(self, x, i, node):
-        c, tags, mid, y = self.canvas, self.tags(), x + self.w // 2, self.Y
-        color = COLORS[(self.upgrades.path or [node])[0].key]
-        Panel(c, tags, x, y, self.w, self.H)
-        if len(self.offer) > 1:
-            Text(c, tags, x + 22, y + 18, str(i + 1), DIM, 2)
-        self.image(mid, y + 54, self.icons[i], "center")
-        Text(c, tags, mid, y + 92, node.name, color, 3, "n")
-        Text(c, tags, mid, y + 122, node.gives, GREEN, 2 if len(node.gives) * 18 > self.w - 36 else 3, "n")
-        for n, line in enumerate(wrap(node.about, 2, self.w - 36).split("\n")):
-            Text(c, tags, mid, y + 152 + n * 18, line, WHITE, 2, "n")
-        ends = [node.ability] if isinstance(node, Branch) else [b.ability for b in node.kids]
-        if ends:
-            Text(c, tags, mid, y + 206, "LEADS TO", DIM, 2, "n")
-            for n, end in enumerate(ends):
-                Text(c, tags, mid, y + 224 + n * 16, end.name, C.UI_GOLD, 2, "n")
+    def draw_card(self, x, i, card):
+        c, tags, mid, y = self.canvas, self.tags(), x + self.W // 2, self.Y
+        Panel(c, tags, x, y, self.W, self.H)
+        Text(c, tags, x + 22, y + 18, str(i + 1), DIM, 2)
+        supply = isinstance(card, Supply)
+        if supply:
+            color, tag = WHITE, "USE IT NOW"
+        else:
+            tree = tree_of(card)
+            color = COLORS[tree.key]
+            tag = "%s %d/%d" % (tree.name, len(self.upgrades.paths[tree.key]) + 1, END)
+        Text(c, tags, mid, y + 18, tag, DIM, 2, "n")
+        self.image(mid, y + 64, self.icons[i], "center")
+        Text(c, tags, mid, y + 98, card.name, color, 3, "n")
+        Text(c, tags, mid, y + 128, card.gives, GREEN, 3, "n")
+        for n, line in enumerate(wrap(card.about, 2, self.W - 36).split("\n")):
+            Text(c, tags, mid, y + 158 + n * 18, line, WHITE, 2, "n")
+        if supply:
+            return
+        ends = [card.ability] if isinstance(card, Branch) else [b.ability for b in card.kids]
+        lines = [("LEADS TO " if not n else "OR ") + end.name for n, end in enumerate(ends)]
+        for n, line in enumerate(lines):
+            Text(c, tags, mid, y + 216 + n * 18, line, C.UI_GOLD, 2, "n")
+        other = rival(card)
+        if other:
+            Text(c, tags, mid, y + 252, "LOCKS " + other.name, RED, 2, "n")
+        elif not card.kids:
+            Text(c, tags, mid, y + 234, "SPECIAL ABILITY", C.UI_GOLD, 2, "n")
+            Text(c, tags, mid, y + 252, "LOCKS THE OTHER ENDS", RED, 2, "n")
 
     def exit(self):
         self.audio.music.set_volume(self.audio.music_volume)
@@ -536,7 +656,7 @@ class StepScene(Scene):
         inp, n = self.input, len(self.offer)
         mx, my = inp.mouse
         over = next((i for i, x in enumerate(self.xs)
-                     if x <= mx < x + self.w and self.Y <= my < self.Y + self.H), None)
+                     if x <= mx < x + self.W and self.Y <= my < self.Y + self.H), None)
         if over is not None and (inp.mouse_moved or inp.mouse_hit(1)):
             self.point(over)
         if inp.hit("left", "a"):
@@ -567,7 +687,7 @@ class TreeGameplayScene(gameplay.GameplayScene):
         w = self.world
         if self.ending is None and not self.shop and not (w.tunnel and w.tunnel.cutscene):
             if w.player.upgrades.due and w.player.alive_player:
-                self.app.push(StepScene(self.app, self))
+                self.app.push(ChoiceScene(self.app, self))
                 return
             if self.input.hit("t"):
                 self.app.push(TreeScene(self.app, w.player.upgrades))

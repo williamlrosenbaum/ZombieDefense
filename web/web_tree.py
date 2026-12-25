@@ -1,8 +1,8 @@
 """The wheel that shows every upgrade tree: you in the middle, and each step one ring further out.
-The path taken is lit, what can come next is bright, and what is locked is dark. T opens it."""
+The steps taken are lit, what can come next is bright, and what is locked is dark. T opens it."""
 import math
 
-from web_levels import COLORS, STEPS, TREES
+from web_levels import COLORS, TREES, rival, tree_of
 
 from zombie_defense import config as C
 from zombie_defense.content import art_characters as AC
@@ -108,17 +108,14 @@ class TreeScene(Scene):
 
     def state(self, ring, piece):
         """have / next / open (can still be reached) / locked"""
-        node, path = self.nodes[ring][piece], self.upgrades.path
-        if node in path:
+        node, ups = self.nodes[ring][piece], self.upgrades
+        if ups.has(node.key):
             return "have"
-        if node in self.upgrades.offer():
+        tree, branch = tree_of(node), self.nodes[1][piece * 8 // PARTS[ring]] if ring else None
+        if node in ups.next_steps(tree):
             return "next"
-        if ring < len(path):
-            return "locked"
-        tree, branch = piece * 4 // PARTS[ring], piece * 8 // PARTS[ring]
-        if path and TREES[tree] is not path[0]:
-            return "locked"
-        if len(path) > 1 and self.nodes[1][branch] is not path[1]:
+        path = ups.paths[tree.key]
+        if ring < len(path) or ring == 3 and ups.finished or len(path) > 1 and branch is not path[1]:
             return "locked"
         return "open"
 
@@ -144,8 +141,7 @@ class TreeScene(Scene):
                 self.add(int(CX + r * math.sin(a)), int(CY - r * math.cos(a)), icon)
         tags = self.tags()
         for tree, x, y, anchor in zip(TREES, (742, 742, 12, 12), (16, 738, 738, 16), ("ne", "ne", "nw", "nw")):
-            mine = not self.upgrades.path or tree is self.upgrades.path[0]
-            Text(self.canvas, tags, x, y, tree.name, COLORS[tree.key] if mine else DIM, 2, anchor)
+            Text(self.canvas, tags, x, y, tree.name, COLORS[tree.key], 2, anchor)
         Panel(self.canvas, tags, 762, 60, 250, 420)
         Text(self.canvas, tags, 887, 24, "UPGRADE TREES", C.UI_GOLD, 3, "n")
         self.info = [Text(self.canvas, tags, 887, y, "", WHITE, scale, "n")
@@ -156,9 +152,10 @@ class TreeScene(Scene):
                                            ("POINT AT A PIECE", DIM), ("T OR ESC: BACK", DIM))):
             Text(self.canvas, tags, 887, 510 + i * 26, line, color, 2, "n")
         self.shown = None
-        path = self.upgrades.path
+        tree = self.upgrades.main_tree
+        start = self.upgrades.paths[tree.key][-1] if tree else TREES[0]
         self.show_piece(next((ring, i) for ring in range(4) for i, node in enumerate(self.nodes[ring])
-                             if node is (path[-1] if path else TREES[0])))
+                             if node is start))
 
     def add(self, x, y, buf):
         self.pictures.append(buf.to_photo())
@@ -172,7 +169,7 @@ class TreeScene(Scene):
         node = self.nodes[ring][piece]
         self.icon_picture = node.icon().to_photo(3)
         self.canvas.itemconfigure(self.icon, image=self.icon_picture)
-        note, color = {"have": ("YOU HAVE THIS", GREEN), "next": ("NEXT CHOICE", C.UI_GOLD),
+        note, color = {"have": ("YOU HAVE THIS", GREEN), "next": ("CAN COME NEXT", C.UI_GOLD),
                        "open": ("STILL OPEN", WHITE), "locked": ("LOCKED", RED)}[self.state(ring, piece)]
         about = wrap(node.about, 2, 210).split("\n") + [""] * 4
         self.info[0].set(node.name, COLORS[TREES[piece * 4 // PARTS[ring]].key])
@@ -180,8 +177,9 @@ class TreeScene(Scene):
         for i in range(4):
             self.info[2 + i].set(about[i], WHITE)
         self.info[6].set("SPECIAL ABILITY" if ring == 3 else "STEP %d" % (ring + 1), DIM)
-        self.info[7].set("AT %d XP" % STEPS[ring], WHITE)
-        self.info[8].set(note, color)
+        self.info[7].set(note, color)
+        other = rival(node)
+        self.info[8].set("ONLY ONE PER RUN" if ring == 3 else "OR " + other.name if other else "", DIM)
 
     def update(self, dt):
         if self.input.hit("escape", "t"):
