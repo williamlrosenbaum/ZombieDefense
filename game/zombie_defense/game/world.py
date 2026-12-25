@@ -257,6 +257,10 @@ class World:
         self.events.append(("kill", z.kind))
 
     # ------------------------------------------------------------ interaction
+    def build_cost(self, spot):
+        """What holding E on this pad costs: a repair if it is damaged, else the next phase."""
+        return REPAIR_COST if spot.damaged else spot.next_phase().cost
+
     def nearest_spot(self):
         p = self.player
         best, best_d = None, None
@@ -296,7 +300,7 @@ class World:
                 self.build_target = None
                 return
             # a damaged defense must be repaired before it can be upgraded
-            cost = REPAIR_COST if repair else phase.cost
+            cost = self.build_cost(spot)
             afford = self.coins >= cost
             if repair:
                 verb = "REPAIR" if spot.broken else "REPAIR DAMAGED"

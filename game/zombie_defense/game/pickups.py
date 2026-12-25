@@ -176,7 +176,7 @@ class LootBoxPickup(Pickup):
         ok = dict(self.PRIZES)
         if player.grenades >= GrenadePickup.MAX:
             ok.pop("grenade")
-        if player.medkits >= 2:
+        if player.medkits >= player.max_medkits:
             ok.pop("medkit")
         if player.armor >= player.max_armor:
             ok.pop("vest")

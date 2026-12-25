@@ -65,6 +65,21 @@ PAGES = [
             ("MAKE THE TOP 5 THAT ALL VISITORS SHARE.", B),
         ]),
     ]),
+    ("LEVELS", [
+        (None, [
+            ("ENOUGH XP TAKES YOU UP A LEVEL. THE GAME HOLDS STILL", G),
+            ("WHILE YOU CHOOSE ONE OF THREE UPGRADES.", G),
+            ("", W),
+            ("THE BAR UNDER YOUR XP SHOWS HOW FAR THE NEXT ONE IS.", W),
+            ("LEVELS GET FURTHER APART. PAST 30000 XP THERE IS", W),
+            ("ONE EVERY 10000.", W),
+            ("", W),
+            ("UPGRADES LAST FOR THE WHOLE RUN, EVEN IF YOU GO DOWN.", W),
+            ("MOST OF THEM CAN BE TAKEN MORE THAN ONCE.", W),
+            ("", W),
+            ("FROM LEVEL 6, RARE ONES IN BLUE SOMETIMES SHOW UP.", B),
+        ]),
+    ]),
     ("CONTROLS", [
         (None, [
             ("W A S D / ARROWS ........ MOVE", W),
