@@ -10,7 +10,7 @@ unchanged; the pieces that can't work in a browser are swapped here, before it l
 - rules        -> web_lives.py: three lives, and no healing in camp
 - weak spots   -> web_crits.py: a boss's next one comes after 3 hits, not 3 seconds
 - pacing       -> web_waves.py: hidden waves that overlap and build from easy to hard
-- levels       -> web_levels.py: pick one of three upgrades as your XP goes up
+- levels       -> web_levels.py: upgrade trees to climb as your XP goes up, drawn by web_tree.py
 - leaderboard  -> web_scores.py: one top 5 per map for all visitors, and the name box
 """
 import json

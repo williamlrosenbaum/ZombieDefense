@@ -39,7 +39,8 @@ Python 3.8+ with Tk 8.6+. The first launch takes a little longer while it makes 
 | `web/web_lives.py` | The demo's rules: three lives, and no healing in camp |
 | `web/web_waves.py` | The demo's pacing: hidden waves that overlap and build from easy to hard, then a harder endgame |
 | `web/web_crits.py` | The demo's boss weak spots: the next one comes up after 3 hits |
-| `web/web_levels.py` | The demo's level-ups: the XP for each level, and the upgrades to pick from |
+| `web/web_levels.py` | The demo's upgrade trees: the XP for each step, what every step gives, and the cards to pick from |
+| `web/web_tree.py` | The wheel that shows all the trees (T while playing) |
 | `web/web_scores.py` | The demo's shared leaderboard and name box; the service behind it is `zombie-scores/` in the homelab repo |
 | `web/web_manual.py` | The demo's own manual pages, tips and pause note |
 | `web/main.js`, `web/index.html` | The page: loading, keys and mouse, frame loop |

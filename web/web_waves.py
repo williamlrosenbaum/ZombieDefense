@@ -54,7 +54,7 @@ class WaveDirector(ArcadeDirector):
     # the endgame, from the first wave after every type is out. `rank` counts its waves: 1, 2, 3 ...
     ENDGAME = 6
     BOSS_EVERY_LATE = 2
-    HEALTH = 1.10               # health multiplies by this every rank, bosses included
+    HEALTH = 1.15               # health multiplies by this every rank, bosses included
     ALPHAS = (0.05, 0.2)        # share of zombies that are alphas: per rank, at most
     SPEED = (0.02, 0.2)         # how much faster every zombie is: per rank, at most
     DAMAGE = (0.1, 1.5)         # how much harder they hit you and the camp: per rank, at most
