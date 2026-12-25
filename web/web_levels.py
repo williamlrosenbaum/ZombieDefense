@@ -29,7 +29,7 @@ END = 4                                         # steps in a tree; the last is t
 
 LUCKY = 0.15                    # chance of double damage
 SPIKES, SPIKES_REACH = 40, 45   # damage to a zombie that hits your armor, if it is this close
-DRAIN = 4                       # health per knife kill
+DRAIN = 6                       # health per knife kill
 BLAST = 4                       # every 4th bullet explodes ...
 BLAST_RADIUS, BLAST_DAMAGE = 45, 1.5    # ... for this many times its damage
 SHOCK_RADIUS, SHOCK_DAMAGE, SHOCK_SLOW = 70, 8, 0.75    # damage a second, and speed next to it
@@ -159,7 +159,7 @@ TREES = [
                      _plus_heart),
                 Node("feet", "FAST FEET", "+10% SPEED", "OUTRUN MORE OF THEM", _boot),
                 Node("doctor", "CAMP DOCTOR", "CAMP HEALS", "SLOWLY, ALL THE TIME", AI.tent_icon))),
-    Node("brawler", "BRAWLER", "+75% KNIFE", "MORE KNIFE DAMAGE. F OR RIGHT CLICK", _gun("knife"),
+    Node("brawler", "BRAWLER", "+100% KNIFE", "MORE KNIFE DAMAGE. F OR RIGHT CLICK", _gun("knife"),
          Branch("berserker", "BERSERKER", "+40% SWINGS", "SWING THE KNIFE FASTER", _arrows,
                 Node("whirl", "WHIRLWIND", "HIT THEM ALL", "EVERY SWING GOES ALL AROUND YOU", _swirl),
                 Node("blade", "LONG BLADE", "+35% REACH", "FOR THE KNIFE", _gun("knife")),
@@ -337,7 +337,7 @@ class Upgrades:
         elif key == "whirl":
             p.knife.arc = math.pi
         p.speed = type(p).speed * (1.1 if has("feet") else 1) * (1.12 if has("sprint") else 1)
-        p.knife.damage = Knife.damage * (1.75 if has("brawler") else 1)
+        p.knife.damage = Knife.damage * (2 if has("brawler") else 1)
         p.knife.cooldown_time = Knife.cooldown_time / (1.4 if has("berserker") else 1)
         p.knife.reach = Knife.reach * (1.35 if has("blade") else 1)
         for gun in [p.pistol] + p.mains():
