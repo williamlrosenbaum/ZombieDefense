@@ -2,14 +2,17 @@
 draw what comes back. nginx passes /zombie-defense/coop/ws here.
 
 One WebSocket per player. The browser opens it, and its first message says what it wants:
-  {"new": 1, "name": "BOB"}                       open a room; the answer has its code
-  {"room": code, "name": "SUE"}                   join it
+  {"new": 1, "map": 0, "name": "BOB", "player": id}  open a room; the answer has its code
+  {"room": code, "name": "SUE", "player": id}     join it
   {"room": code, "token": "...", "name": ""}      come back to it, after a reload or a dropped connection
 After that:
   [seq, mouse x, mouse y, "+w", "-w", "!1", ...]  sixty times a second (rules.RemoteInput has the codes)
   [-n, frames a second, delay, ...]               once a second: n comes back at once, as "pong"
   {"again": 1}                                    another game, once one is over
   {"go": 1}                                       stop pausing, or stop waiting for whoever left
+
+The player's id is the random one that their browser made for the leaderboard. A finished game goes
+to the leaderboard service (SCORES_URL) with both names.
 
 A room lives in memory only. It closes when both have been gone for a minute.
 """
@@ -23,6 +26,8 @@ import secrets
 import sys
 import time
 import traceback
+import urllib.request
+import uuid
 from collections import Counter
 from http import HTTPStatus
 from pathlib import Path
@@ -33,8 +38,10 @@ sys.path[:0] = [str(HERE), str(REPO / "web"), str(REPO / "game")]
 
 import tkweb                                                    # noqa: E402
 import web_main                                                 # noqa: E402
+import web_scores                                               # noqa: E402
 from websockets.asyncio.server import serve                     # noqa: E402
 from websockets.exceptions import ConnectionClosed              # noqa: E402
+from zombie_defense.content.maps import MAPS                    # noqa: E402
 
 import netcanvas                                                # noqa: E402
 import rules                                                    # noqa: E402
@@ -44,6 +51,7 @@ PORT = int(os.getenv("PORT", 8000))
 MAX_ROOMS = int(os.getenv("MAX_ROOMS", 4))
 ROOMS_EACH = int(os.getenv("ROOMS_EACH", 2))            # rooms one visitor can have open at once
 HOLD = float(os.getenv("HOLD", 30))                     # seconds a place is kept for whoever drops out
+SCORES_URL = os.getenv("SCORES_URL", "")                # where finished games go; "" for nowhere
 EMPTY = 60                      # seconds a room with nobody in it stays open
 LOBBY = 900                     # seconds it waits for a second player
 IDLE = 900                      # seconds without any key or mouse from anyone
@@ -52,20 +60,17 @@ SEND_EVERY = 2                  # game steps per update: 30 updates a second
 BEHIND = 45                     # updates waiting to go out before a slow connection starts afresh
 
 MANIFEST = (REPO / "docs" / "manifest.json").read_bytes()
-MAP_PICTURE = (REPO / "docs" / "coop" / "map.png").read_bytes()
-VERSION = hashlib.sha256(MANIFEST + MAP_PICTURE).hexdigest()[:10]   # the browser needs the same pictures
+VERSION = hashlib.sha256(MANIFEST).hexdigest()[:10]   # the browser needs the same pictures
 log = logging.getLogger("coop")
 
 pictures = netcanvas.Pictures()
 tkweb.bridge = pictures                                 # the pictures the game makes end up there
 manifest = json.loads(MANIFEST)
-manifest["maps"][rules.MAP.index] = len(manifest["pictures"])       # coop.js adds it after the others too
-manifest["pictures"].append([0, 0, 0, rules.C.SCREEN_W // rules.C.SCALE, rules.C.SCREEN_H // rules.C.SCALE,
-                             rules.C.SCALE])
 web_main.WebAudio.index = manifest["audio"]
 assets = web_main.BakedAssets(manifest)
 BAKED = len(manifest["pictures"])
 rooms = {}
+saving = set()                  # scores on their way to the leaderboard
 
 
 def clean_name(name, index):
@@ -73,11 +78,22 @@ def clean_name(name, index):
     return name or "PLAYER %d" % (index + 1)
 
 
+def post_score(score):
+    try:
+        urllib.request.urlopen(urllib.request.Request(
+            SCORES_URL, json.dumps(score).encode(), {"Content-Type": "application/json"}), timeout=10).close()
+    except OSError as e:
+        log.warning("the leaderboard didn't take a score: %s", e)
+
+
 class Seat:
     """One of the two places in a room, whether or not somebody is connected to it."""
 
-    def __init__(self, index, name):
-        self.index, self.name = index, name
+    def __init__(self, index, ask):
+        self.index, self.name = index, clean_name(ask.get("name", ""), index)
+        self.player = str(ask.get("player"))
+        if not re.fullmatch("[0-9a-f]{32}", self.player):
+            self.player = uuid.uuid4().hex
         self.token = secrets.token_urlsafe(18)
         self.socket = None
         self.queue = None               # messages on their way out
@@ -101,10 +117,12 @@ class Seat:
 
 
 class Room:
-    def __init__(self, name, visitor):
+    def __init__(self, ask, visitor):
         self.code = secrets.token_urlsafe(9)
         self.visitor = visitor
-        self.seats = [Seat(0, clean_name(name, 0))]
+        index = ask.get("map")
+        self.map = MAPS[index if type(index) is int and 0 <= index < len(MAPS) else 0]
+        self.seats = [Seat(0, ask)]
         self.game = None
         self.paused = None              # the name of whoever paused
         self.held = None                # the seat being waited for
@@ -113,7 +131,7 @@ class Room:
         self.made = self.active = time.monotonic()
 
     def start(self):
-        self.game = rules.CoopGame([s.name for s in self.seats], assets)
+        self.game = rules.CoopGame([s.name for s in self.seats], assets, self.map)
         self.paused = self.held = None
         self.told = None
         for s in self.seats:
@@ -178,16 +196,30 @@ class Room:
             if self.paused is None:
                 g.update(STEP)
                 self.steps += 1
+                if g.over:
+                    self.save_score()
         elif any(inp.hit("escape") for inp in g.inputs):
             self.paused = None
         if self.paused or self.held:
             for inp in g.inputs:
                 inp.end_step()
 
+    def save_score(self):
+        if not SCORES_URL:
+            return
+        final = self.game.final
+        score = {"map": self.map.index, "season": web_scores.SEASON,
+                 "names": [s.name for s in self.seats], "players": [s.player for s in self.seats],
+                 **{k: final[k] for k in ("xp", "time", "kills", "level")}}
+        task = asyncio.create_task(asyncio.to_thread(post_score, score))    # the games don't wait for it
+        saving.add(task)
+        task.add_done_callback(saving.discard)
+
     def status(self):
         """What the page shows around the game. Sent when it changes."""
         g = self.game
-        out = {"names": [s.name for s in self.seats],
+        out = {"map": self.map.index,
+               "names": [s.name for s in self.seats],
                "here": [s.queue is not None for s in self.seats]}
         if g is None:
             return {**out, "state": "lobby"}
@@ -304,7 +336,7 @@ def take_seat(ask, visitor):
             return "All the co-op rooms are busy. Try again in a few minutes."
         if Counter(r.visitor for r in rooms.values())[visitor] >= ROOMS_EACH:
             return "You already have a room open. Close it, wait a minute and try again."
-        room = Room(ask.get("name", ""), visitor)
+        room = Room(ask, visitor)
         rooms[room.code] = room
         log.info("room opened, %d open", len(rooms))
         return room, room.seats[0]
@@ -317,7 +349,7 @@ def take_seat(ask, visitor):
             return room, s
     if len(room.seats) == 2:
         return "That room already has two players."
-    seat = Seat(1, clean_name(ask.get("name", ""), 1))
+    seat = Seat(1, ask)
     if seat.name == room.seats[0].name:
         seat.name = "PLAYER 2" if seat.name != "PLAYER 2" else "PARTNER"
     room.seats.append(seat)

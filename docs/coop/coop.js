@@ -5,11 +5,10 @@
 import { TkCanvas } from "../tkcanvas.js?v=8bd58181e7";
 import { GameAudio } from "../audio.js?v=d312895250";
 
-const MANIFEST = new URL("../manifest.json?v=0eb2616e03", import.meta.url);
-const MAP = new URL("map.png?v=dc7aad6fe9", import.meta.url);
+const MANIFEST = new URL("../manifest.json?v=bee09c52e3", import.meta.url);
 const $ = (id) => document.getElementById(id);
 const el = $("game"), cover = $("cover"), stage = $("stage");
-const options = new URLSearchParams(location.search);   // ?mute: silence, ?lag=80: pretend delay
+const options = new URLSearchParams(location.search);   // ?map=2, ?mute: silence, ?lag=80: pretend delay
 const tk = new TkCanvas(el);
 const audio = new GameAudio(options.has("mute"));
 const LAG = Number(options.get("lag")) || 0;            // added to each round trip, in milliseconds
@@ -20,15 +19,14 @@ const JUMP = 80;                        // px: anything that moves further than 
 const OWN_SCREEN = 10_000_000;          // items from here on are the HUD: they don't glide
 const SNAP = 60, SLACK = 3, PULL = 0.2; // how the server's position corrects the one shown here
 
-cover.style.setProperty("--map", `url("${MAP}")`);
-
 let rotated = {}, baked = 0, version = "";
 let socket = null, room = "", token = "", tries = 0, stopped = false, leaving = false;
+let map = 0, mapNames = [], mapPictures = {};
 let state = "", names = [], solid = new Set(), radius = 11;
 
 // ---------------------------------------------------------------- the page around the game
 function show(title, { text = "", setup = false, invite = false, act = "", upgrades = "", clear = false,
-  keys = false } = {}) {
+  keys = false, menu = !clear } = {}) {
   cover.hidden = false;
   cover.classList.toggle("see-through", clear);
   $("title").textContent = title;
@@ -41,25 +39,47 @@ function show(title, { text = "", setup = false, invite = false, act = "", upgra
   $("act").textContent = act;
   $("act").hidden = !act;
   $("keys").hidden = !keys;
+  $("menu").hidden = !menu;
 }
 
 const store = {                         // some browsers block storage: then a reload can't rejoin
   get(k) { try { return sessionStorage.getItem("zd-coop-" + k) ?? ""; } catch { return ""; } },
   set(k, v) { try { sessionStorage.setItem("zd-coop-" + k, v); } catch { /* not kept */ } },
 };
+/** The random id the leaderboard knows this browser by; the one-player game makes the same one. */
+function playerId() {
+  let id = "";
+  try { id = localStorage.getItem("zombie-defense/player") ?? ""; } catch { /* storage is blocked */ }
+  if (!/^[0-9a-f]{32}$/.test(id)) {
+    id = [...crypto.getRandomValues(new Uint8Array(16))].map((b) => b.toString(16).padStart(2, "0")).join("");
+    try { localStorage.setItem("zombie-defense/player", id); } catch { /* new one next time */ }
+  }
+  return id;
+}
 let settings = {};
 try { settings = JSON.parse(localStorage.getItem("zombie-defense/settings.json")) ?? {}; } catch { /* none */ }
+
+const mapName = () => mapNames[map].toLowerCase().replace(/\b./g, (c) => c.toUpperCase());
+
+/** The map, behind the page. */
+function showMap(index) {
+  map = index;
+  for (const it of [...tk.items.values()]) tk.remove(it);
+  tk.apply([1, 1, 0, 0]);               // a new picture; the game's own items replace it (see begin)
+  Object.assign(tk.items.get(1), { img: mapPictures[map] + 1, c: [512, 384] });
+}
 
 function showRoom(r) {
   const mate = r.names[1 - you] ?? "your friend";
   names = r.names;
+  if (r.map !== map) showMap(r.map);
   const upgrades = r.upgrades?.length ? "Upgrades: " + r.upgrades.join(", ").toLowerCase() : "";
   const was = state;
   state = r.state;
   if (state === "lobby") {
-    $("link").value = `${location.origin}${location.pathname}#${room}`;
+    $("link").value = `${location.origin}${location.pathname}?map=${map}#${room}`;
     show("Waiting for your friend", { invite: true, keys: true,
-      text: "Send them this private link. The game starts when they join." });
+      text: `Send them this private link. ${mapName()} starts when they join.` });
   } else if (state === "play") {
     cover.hidden = true;
     if (was !== "play") el.focus();
@@ -70,7 +90,7 @@ function showRoom(r) {
       text: `Holding their place for ${r.left} more seconds. They can still come back later.` });
   } else if (state === "over") {
     const f = r.final, time = `${Math.floor(f.time / 60)}:${String(f.time % 60).padStart(2, "0")}`;
-    show(f.why, { clear: true, act: "Play again", upgrades,
+    show(f.why, { clear: true, act: "Play again", upgrades, menu: true,
       text: `Level ${f.level} · ${f.xp} XP · ${f.kills} zombies · ${time}` });
   }
 }
@@ -118,7 +138,7 @@ function receive(data) {
     tries = 0;
     store.set("room", room);
     store.set("token", token);
-    history.replaceState(null, "", "#" + room);
+    history.replaceState(null, "", location.search + "#" + room);
     for (const id of tk.images.keys()) if (id > baked) tk.images.delete(id);
     if (version && m.hello.version !== version) {
       stopped = true;
@@ -351,7 +371,7 @@ $("setup").addEventListener("submit", (e) => {
   const name = $("name").value;
   stopped = false;
   show("Connecting...");
-  connect(room ? { room, name } : { new: 1, name });
+  connect({ ...(room ? { room } : { new: 1, map }), name, player: playerId() });
 });
 $("copy").onclick = async () => {
   $("link").select();
@@ -371,19 +391,19 @@ $("act").onclick = () => {
 };
 
 async function load() {
-  const [bytes, map] = await Promise.all([MANIFEST, MAP].map(async (url) => (await fetch(url)).arrayBuffer()));
+  const bytes = await (await fetch(MANIFEST)).arrayBuffer();
   if (crypto.subtle) {                  // missing on plain http, except on this computer itself
-    const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", await new Blob([bytes, map]).arrayBuffer()));
+    const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
     version = [...digest].map((b) => b.toString(16).padStart(2, "0")).join("").slice(0, 10);
   }
   const m = JSON.parse(new TextDecoder().decode(bytes));
   rotated = m.rotated;
-  baked = m.pictures.length + 1;
+  baked = m.pictures.length;
+  mapNames = m.map_names;
+  mapPictures = m.maps;
   const sheets = await Promise.all(m.sheets.map(async (name) =>
     createImageBitmap(await (await fetch(new URL("../" + name, import.meta.url))).blob())));
   m.pictures.forEach(([s, x, y, w, h, scale], i) => tk.addSheetImage(i + 1, sheets[s], x, y, w, h, scale));
-  const ground = await createImageBitmap(new Blob([map]));   // co-op's own map comes after all the others
-  tk.addSheetImage(baked, ground, 0, 0, ground.width, ground.height, 1024 / ground.width);
   for (const [k, file] of Object.entries(m.audio.files)) m.audio.files[k] = "../" + file;
   audio.load(m.audio);
 }
@@ -395,6 +415,8 @@ if (touchOnly) {
   load().then(() => {
     window.zdCoop = { tk, audio, trips, get state() { return state; }, get pos() { return pos; },
       get told() { return told; } };
+    const chosen = Number(options.get("map"));
+    showMap(mapNames[chosen] ? chosen : 0);
     requestAnimationFrame(frame);
     room = location.hash.slice(1);
     $("name").value = settings.name ?? "";
@@ -405,8 +427,8 @@ if (touchOnly) {
       return;
     }
     $("go").textContent = room ? "Join the game" : "Start a room";
-    show(room ? "You're invited" : "Two players, one camp", { setup: true, keys: true,
-      text: "Hold Frozen Pass together. You share your coins, your level and four lives." });
+    show(room ? `You're invited to ${mapName()}` : `${mapName()} co-op`, { setup: true, keys: true,
+      text: "Hold the camp together. You share your coins, your level and four lives." });
     $("name").focus();
   }).catch((e) => show("The game didn't load", { text: String(e), act: "Reload" }));
 }

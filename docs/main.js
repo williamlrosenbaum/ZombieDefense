@@ -50,6 +50,7 @@ const bridge = {
       .then((data) => answers.set(ticket, JSON.stringify(data)));
     return ticket;
   },
+  goTo(page) { location.href = page; },
   answer(ticket) {
     const text = answers.get(ticket) ?? "";
     if (text) answers.delete(ticket);
@@ -121,7 +122,7 @@ function loop(pump, stats) {
 
 // ---------------------------------------------------------------- loading
 async function loadSheets() {
-  const text = await (await fetch("manifest.json?v=0eb2616e03")).text();
+  const text = await (await fetch("manifest.json?v=bee09c52e3")).text();
   const m = JSON.parse(text);
   const sheets = await Promise.all(m.sheets.map(async (name) =>
     createImageBitmap(await (await fetch(name)).blob())));
@@ -134,7 +135,7 @@ async function loadSheets() {
 
 async function boot() {
   const manifest = loadSheets();
-  const zip = fetch("game.zip?v=01a39ff9c3").then((r) => r.arrayBuffer());
+  const zip = fetch("game.zip?v=a54b4bfcb5").then((r) => r.arrayBuffer());
   status.textContent = "Loading Python (about 12 MB the first time)...";
   const { loadPyodide } = await import(PYODIDE + "pyodide.mjs");
   const py = await loadPyodide({ indexURL: PYODIDE });

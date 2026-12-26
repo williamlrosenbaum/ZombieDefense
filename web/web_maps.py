@@ -1,16 +1,18 @@
-"""The co-op game's own map: Frozen Pass. Two roads, one for each survivor to hold, that join just
-before the camp. The one-player game doesn't have it.
+"""The demo's fourth map, Frozen Pass: two roads that join just before the camp, made for two players
+to hold one each. Importing this file adds it to the maps; the desktop game doesn't have it.
 
-build.py paints its background into docs/coop/map.png. After changing anything here, run
-`python build.py coop`."""
+build.py paints its background and the pictures for the map select. After changing how the map
+looks, run `python build.py`."""
 import math
 import random
 
+from zombie_defense import config as C
 from zombie_defense.content import art_tiles
 from zombie_defense.content.art_tiles import ForestTheme, pick, ramp, star
 from zombie_defense.content.maps import MAPS, MapDef
 from zombie_defense.engine.pixels import PixelBuffer, mix
 from zombie_defense.game import ambience
+from zombie_defense.scenes import gameplay
 
 T = art_tiles.T
 
@@ -33,9 +35,9 @@ def both(items):
 LEFT = [(-1, 3), (13, 3), (13, 7), (2, 7), (2, 20), (6, 20), (6, 10), (10, 10), (10, 13), (16, 13),
         (16, 15)]
 
-# The numbers that make a map easy or hard are the Meadow's: how co-op plays is set in rules.py.
-MAP = MapDef(
-    len(MAPS), "FROZEN PASS", "TWO ROADS. ONE FOR EACH OF YOU.", "snow",
+# the numbers that make a map easy or hard are the Meadow's
+FROZEN_PASS = MapDef(
+    len(MAPS), "FROZEN PASS", "DEEP SNOW. A ROAD FROM EACH SIDE.", "snow",
     paths=[LEFT, [(32 - c, r) for c, r in LEFT]],
     spots=both([(7, 4, "u"), (3, 11, "l"), (7, 16, "l"), (8, 11, "u")]) + [(16, 12, "d")],
     walls=both([(4, 14, "v", 3), (12, 9, "h", 2), (9, 16, "v", 2)]) + [(15, 5, "h", 3)],
@@ -164,7 +166,76 @@ class Mote(ambience.Mote):
             self.x, self.y = rng.uniform(-40, 1010), -6
 
 
+class LowCampHUD(gameplay.HUD):
+    """On this map the camp is where the tips and prompts would be, so they make room for it."""
+
+    def __init__(self, scene, world):
+        super().__init__(scene, world)
+        if world.mapdef is FROZEN_PASS:
+            self.tip.move_to(C.SCREEN_W // 2, 68)
+            self.prompt.move_to(C.SCREEN_W // 2 - 32, C.SCREEN_H - 58)
+
+
+# ---------------------------------------------------------------- the pictures for the map select
+CARD_W = 104                                            # of the 128 that the game's own cards have
+
+
+def paint_card(index):
+    """A map's picture, cut to the narrower cards that fit four in a row."""
+    from zombie_defense.content.art_scenes import paint_postcard        # only build.py needs these
+    whole = paint_postcard(index) if index < 3 else paint_frozen_pass()
+    left = (12, 8, 20, 13)[index]
+    card = PixelBuffer(CARD_W, whole.h)
+    for y in range(whole.h):
+        i = (y * whole.w + left) * 4
+        card.data[y * CARD_W * 4:(y + 1) * CARD_W * 4] = whole.data[i:i + CARD_W * 4]
+    return card
+
+
+def paint_frozen_pass():
+    """Moonlight on two snowy mountains, and the two roads that meet at the camp fire."""
+    from zombie_defense.content.art_scenes import PH, PW, Painter, pine
+    rng, p = random.Random(63), Painter(PW, PH, seed=63)
+    p.sky([(14, 20, 48), (40, 56, 100), (96, 116, 160), (170, 180, 206)], 0, 62)
+    p.stars(34, 30)
+    p.body(30, 16, 7, [(170, 180, 200), (226, 232, 240), (250, 252, 255)], seed=5, glow=(60, 80, 130),
+           glow_r=30, glow_s=0.5)
+
+    def peaks(x):
+        return -34 * max(0, 1 - abs(x - 30) / 34) - 40 * max(0, 1 - abs(x - 104) / 38)
+    tops = p.ridge(40, 64, 5, [(14, 1.0), (5, 0.5)], (66, 82, 122), (50, 64, 102), depth=34, x_shape=peaks)
+    for x in range(PW):                                 # snow on the heights, brighter on the lit side
+        top = int(tops[x])
+        lit = x - (30 if x < 67 else 104) < 2
+        for y in range(top, top + int((56 - top) * 0.55 + 3 * math.sin(x * 1.1) + rng.uniform(-1.5, 1.5))):
+            p.put(x, y, (226, 234, 246) if lit else (158, 176, 210))
+    trees = p.ridge(41, 68, 3, [(30, 1.0)], (134, 152, 188), (150, 168, 200), depth=12)
+    p.treeline(trees, 26, 6, 13, (26, 44, 60), rim=(120, 146, 176), sink=2)
+    p.ridge(42, 77, 3, [(44, 1.0)], (196, 208, 228), (120, 138, 176), depth=24)
+    for road in ([(12, 97), (34, 88), (54, 82), (64, 78)], [(118, 97), (96, 88), (76, 82), (66, 78)]):
+        for (x0, y0), (x1, y1) in zip(road, road[1:]):
+            for k in range(60):
+                x, y = x0 + (x1 - x0) * k / 59, y0 + (y1 - y0) * k / 59
+                half = 0.8 + (y - 78) / 19 * 3.4
+                for yy in range(int(y - half), int(y + half) + 1):
+                    p.put(x, yy, (74, 62, 58) if abs(yy - y) < half - 0.7 else (100, 90, 92))
+    p.glow(65, 75, 16, (170, 96, 30), 0.8)
+    p.buf.polygon([(70, 77), (75, 69), (80, 77)], (150, 116, 60))       # the tent, and the fire
+    p.buf.polygon([(74, 77), (75, 73), (77, 77)], (60, 40, 30))
+    for x, y, color in ((65, 76, (255, 190, 90)), (64, 76, (255, 140, 50)), (65, 75, (255, 230, 150)),
+                        (66, 76, (255, 150, 60))):
+        p.put(x, y, color)
+    for x, base, h in ((6, 86, 30), (20, 81, 20), (121, 88, 34), (108, 82, 20)):
+        pine(p, x, base, h, (18, 34, 44), rim=(214, 226, 240), rim_dir=-1)
+    for _ in range(46):
+        p.put(rng.randrange(PW), rng.randrange(PH), (236, 242, 250))
+    p.vignette(0.55)
+    return p.buf
+
+
+gameplay.HUD = LowCampHUD
 art_tiles.THEMES["snow"] = SnowTheme
 art_tiles.cover_wall = cover_wall
 ambience.Mote = Mote
+MAPS.append(FROZEN_PASS)
 ambience.MOTES["snow"] = [("snow", 30, "#ffffff", "#ffffff")]

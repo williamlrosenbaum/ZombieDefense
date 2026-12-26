@@ -8,6 +8,7 @@ import json
 import uuid
 
 import tkweb
+import web_menu
 
 from zombie_defense import config as C
 from zombie_defense.engine import app as app_module
@@ -26,6 +27,7 @@ class SharedScores:
     def __init__(self):
         self.local = HighScores()           # this browser's own runs
         self.boards = None                  # the shared ones; None while they can't be reached
+        self.coop = []                      # the co-op ones
         self.version = 0                    # goes up whenever `boards` changes
         self.name, self.asked = "", False   # for this visit
         self.refused = False                # the service won't show the last name it was sent
@@ -40,7 +42,13 @@ class SharedScores:
 
     # ------------------------------------------------------------ what the game asks
     def top(self, map_index):
-        return self.boards[map_index] if self.boards else self.local.top(map_index)
+        if self.boards and map_index < len(self.boards):
+            return self.boards[map_index]
+        return self.local.top(map_index)
+
+    def coop_top(self, map_index):
+        """The best pairs. The co-op server sends those scores in."""
+        return self.coop[map_index] if self.boards and map_index < len(self.coop) else []
 
     def best(self, map_index):
         rows = self.top(map_index)
@@ -106,7 +114,7 @@ class SharedScores:
                     self.offline()
                 continue
             if "maps" in data:
-                self.boards = data["maps"]
+                self.boards, self.coop = data["maps"], data.get("coop", [])
                 self.version += 1
             if what == "score":
                 self.place = data["place"]
@@ -121,7 +129,7 @@ class SharedScores:
 
 
 class SharedSelectScene(arcade.ArcadeSelectScene):
-    """The map select, with the shared scores and the name box."""
+    """The start screen, with the shared scores and the name box."""
 
     entry = None
 
@@ -130,7 +138,7 @@ class SharedSelectScene(arcade.ArcadeSelectScene):
         self.scores.refresh()
         super().enter()
         self.drawn = self.scores.version
-        self.who = Text(self.canvas, self.tags(), C.SCREEN_W // 2, 682, "", C.UI_GOLD, 2, "n")
+        self.who = Text(self.canvas, self.tags(), C.SCREEN_W // 2, 664, "", C.UI_GOLD, 2, "n")
         self.show_who()
 
     def show_who(self):
@@ -139,7 +147,7 @@ class SharedSelectScene(arcade.ArcadeSelectScene):
             self.who.set("PLAYING AS %s    N: CHANGE NAME" % name if name else "N: ADD YOUR NAME")
 
     def scores_heading(self):
-        return "TOP PLAYERS" if self.scores.boards else "YOUR HIGH SCORES"
+        return "TOP PLAYERS" if self.scores.boards else "YOUR BEST"
 
     def ask_name(self, then, save):
         tag, cx, y = self.tag + "name", C.SCREEN_W // 2, 290         # NameEntry clears this tag
@@ -161,7 +169,7 @@ class SharedSelectScene(arcade.ArcadeSelectScene):
         self.then()
 
     def start(self):
-        if self.scores.asked or not self.scores.reachable:
+        if self.mode == web_menu.COOP or self.scores.asked or not self.scores.reachable:
             super().start()
         else:
             self.ask_name(super().start, "ENTER: PLAY")

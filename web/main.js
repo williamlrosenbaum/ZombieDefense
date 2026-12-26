@@ -50,6 +50,7 @@ const bridge = {
       .then((data) => answers.set(ticket, JSON.stringify(data)));
     return ticket;
   },
+  goTo(page) { location.href = page; },
   answer(ticket) {
     const text = answers.get(ticket) ?? "";
     if (text) answers.delete(ticket);

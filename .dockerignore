@@ -2,8 +2,5 @@
 .cache
 docs/*
 !docs/manifest.json
-!docs/coop
-docs/coop/*
-!docs/coop/map.png
 game/cache
 game/saves

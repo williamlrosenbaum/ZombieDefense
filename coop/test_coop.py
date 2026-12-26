@@ -1,8 +1,13 @@
 """python -m unittest discover coop"""
+import asyncio
+import json
 import random
 import sys
+import threading
 import unittest
+from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import server                                                   # noqa: E402  (finds the game's code)
@@ -111,6 +116,48 @@ class Map(unittest.TestCase):
         for c, r, way in w.map.spots:
             self.assertNotIn((c, r), w.map.path_tiles)
             self.assertIn((c + step[way][0], r + step[way][1]), w.map.path_tiles)
+
+
+class Rooms(unittest.TestCase):
+    def test_a_room_plays_the_chosen_map(self):
+        for asked, index in ((0, 0), (3, 3), (4, 0), ("2", 0), (None, 0), (True, 0)):
+            room = server.Room({"map": asked}, "visitor")
+            room.seats.append(server.Seat(1, {}))
+            room.start()
+            self.assertEqual((room.game.mapdef.index, room.status()["map"]), (index, index))
+
+    def test_a_finished_game_goes_to_the_leaderboard_once(self):
+        class Leaderboard(BaseHTTPRequestHandler):
+            got = []
+
+            def do_POST(self):
+                self.got.append(json.loads(self.rfile.read(int(self.headers["Content-Length"]))))
+                self.send_response(200)
+                self.end_headers()
+
+            def log_message(self, *_):
+                pass
+
+        async def finish():
+            room = server.Room({"map": 3, "name": "bob", "player": "b" * 32}, "visitor")
+            room.seats.append(server.Seat(1, {"player": "not an id"}))
+            room.start()
+            room.game.world.stats["xp"] = 500
+            room.game.end("OUT OF LIVES")
+            for _ in range(300):
+                room.step()
+            await asyncio.gather(*server.saving)
+
+        service = HTTPServer(("127.0.0.1", 0), Leaderboard)
+        threading.Thread(target=service.serve_forever, daemon=True).start()
+        self.addCleanup(service.server_close)
+        self.addCleanup(service.shutdown)
+        with mock.patch.object(server, "SCORES_URL", "http://127.0.0.1:%d/coop" % service.server_port):
+            asyncio.run(finish())
+        score, = Leaderboard.got
+        self.assertEqual((score["map"], score["names"], score["xp"]), (3, ["BOB", "PLAYER 2"], 500))
+        self.assertEqual(score["players"][0], "b" * 32)
+        self.assertRegex(score["players"][1], "^[0-9a-f]{32}$")
 
 
 class Drawing(unittest.TestCase):
