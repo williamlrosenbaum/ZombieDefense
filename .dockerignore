@@ -1,0 +1,6 @@
+.git
+.cache
+docs/*
+!docs/manifest.json
+game/cache
+game/saves

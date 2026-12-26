@@ -1,0 +1,143 @@
+"""python -m unittest discover coop"""
+import random
+import sys
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import server                                                   # noqa: E402  (finds the game's code)
+import netcanvas                                                # noqa: E402
+import rules                                                    # noqa: E402
+import web_levels                                               # noqa: E402
+from tkweb import CREATE, DELETE, LOWER                          # noqa: E402
+
+DT = 1 / 60
+
+
+def new_game(map_index=0):
+    random.seed(1)
+    game = rules.CoopGame(map_index, ["BOB", "SUE"], server.assets)
+    game.world.waves.update = lambda dt: None                   # no zombies but the test's own
+    return game, game.world, *game.world.players
+
+
+def play(game, seconds):
+    for _ in range(int(seconds * 60)):
+        game.update(DT)
+
+
+class Shared(unittest.TestCase):
+    def test_each_moves_with_their_own_keys(self):
+        game, _w, bob, sue = new_game()
+        bob_x, sue_x = bob.x, sue.x
+        game.inputs[0].receive(["+d"])
+        game.inputs[1].receive(["+a"])
+        play(game, 0.1)
+        self.assertGreater(bob.x, bob_x)
+        self.assertLess(sue.x, sue_x)
+
+    def test_one_pot_of_coins(self):
+        game, w, _bob, sue = new_game()
+        w.coins = 1000
+        with w.focus(sue):
+            game.screens[1].toggle_shop()
+            game.screens[1].shop.buy("smg")
+        self.assertEqual((w.coins, sue.main.key, w.players[0].main), (750, "smg", None))
+
+    def test_four_lives_between_them(self):
+        game, w, bob, sue = new_game()
+        for n, p in enumerate((bob, sue, bob, sue)):
+            self.assertIsNone(game.ending)
+            p.safe_left = 0
+            with w.focus(p):
+                p.hurt(500)
+            self.assertEqual(w.lives, 3 - n)
+            play(game, 6 if n < 3 else 0.1)
+        self.assertEqual(game.final["why"], "OUT OF LIVES")
+
+    def test_both_get_every_upgrade_and_one_tree_can_be_finished(self):
+        game, w, bob, sue = new_game()
+        for _ in range(16):
+            game.level_up()
+        self.assertEqual(bob.upgrades.keys, sue.upgrades.keys)
+        self.assertEqual(bob.upgrades.picks, 16)
+        self.assertEqual(len(bob.upgrades.keys), 13)            # three steps in each tree, one ending
+        self.assertEqual(sum(len(p) == web_levels.END for p in bob.upgrades.paths.values()), 1)
+
+    def test_shared_upgrades_count_once(self):
+        game, w, bob, sue = new_game()
+        for p in (bob, sue):
+            p.upgrades.keys.add("doctor")
+        w.camp.hp = 100.0
+        play(game, 2)
+        self.assertAlmostEqual(w.camp.hp, 100 + 2 * web_levels.MEND_CAMP, places=3)
+
+    def test_zombies_go_for_the_closest(self):
+        game, w, bob, sue = new_game()
+        z = w.spawn_zombie("basic", w.map.routes[0], dist=200)
+        bob.x, bob.y, sue.x, sue.y = z.x + 300, z.y + 300, z.x + 40, z.y
+        self.assertIs(w.closest(z), sue)
+        sue.leave()
+        self.assertIs(w.closest(z), bob)
+
+    def test_building_together_pays_once(self):
+        game, w, bob, sue = new_game()
+        w.coins, spot = 10_000, w.spots[0]
+        cost = spot.next_phase().cost
+        for p, inp in zip((bob, sue), game.inputs):
+            p.x, p.y = spot.x, spot.y
+            inp.receive(["+e"])
+        play(game, spot.build_time() + 3)
+        self.assertEqual((spot.level, w.coins), (1, 10_000 - cost))
+
+
+class Drawing(unittest.TestCase):
+    def test_updates_add_up_to_the_whole_picture(self):
+        """A browser that got every change shows the same as one that just joined."""
+        def apply(items, order, ops, moves):
+            i = 0
+            while i < len(ops):
+                op, item = ops[i:i + 2]
+                if op == CREATE:
+                    items[item] = {}
+                    order.append(item)
+                    i += 4
+                elif op == DELETE:
+                    del items[item]
+                    order.remove(item)
+                    i += 2
+                elif op == LOWER:
+                    order.remove(item)
+                    order.insert(order.index(ops[i + 2]), item)
+                    i += 3
+                else:
+                    items[item][op] = ops[i + 2]
+                    i += 3
+            i = 0
+            while i < len(moves):
+                n = moves[i + 1]
+                items[moves[i]]["at"] = moves[i + 2:i + 2 + n]
+                i += 2 + n
+
+        random.seed(3)
+        game = rules.CoopGame(1, ["BOB", "SUE"], server.assets)
+        game.world.waves.timer = 0
+        seen, order = {}, []
+        for step in range(1800):
+            game.inputs[0].receive(["!1"] if step % 20 == 0 else ["?1"])
+            game.update(DT)
+            if step % 2:
+                game.render()
+                ops, moves, _ = game.net.update()
+                apply(seen, order, ops, moves)
+        whole, whole_order = {}, []
+        ops, moves, _ = game.net.everything()
+        apply(whole, whole_order, ops, moves)
+        start = netcanvas.START
+        self.assertEqual(order, whole_order)
+        self.assertEqual({k: {**start, **v} for k, v in seen.items()},
+                         {k: {**start, **v} for k, v in whole.items()})
+
+
+if __name__ == "__main__":
+    unittest.main()
