@@ -1,7 +1,8 @@
 """Builds docs/ : everything a web server needs to host the browser version.
 (It is called docs/ because that is the folder name GitHub Pages can publish.)
 
-    python build.py
+    python build.py             everything
+    python build.py coop        only the co-op page
 
 It reads the game from game/, draws every sprite once with the game's own art code, packs
 them into picture sheets, and copies the game's Python files and the web page. docs/ is
@@ -200,17 +201,30 @@ def copy_pyodide():
             (out / name).write_bytes(tar.extractfile("package/" + name).read())
 
 
-def stamp(page, *names):
-    """Point `page` at the current version of each file it names."""
+def stamp(page, *names, folder=SITE):
+    """Point `page` at the current version of each file it names (from `folder`)."""
     text = (SITE / page).read_text(encoding="utf-8")
     for name in names:
         if text.count(name + '"') != 1:
             sys.exit("%s should name %s exactly once" % (page, name))
-        text = text.replace(name + '"', versioned(name, (SITE / name).read_bytes()) + '"')
+        text = text.replace(name + '"', versioned(name, (folder / name).read_bytes()) + '"')
     (SITE / page).write_text(text, encoding="utf-8")
 
 
+def copy_coop():
+    """The page for the two-player test, in docs/coop/. It draws with the files next to it, so it
+    is made last. The game itself runs on the server for that one: see coop/."""
+    out = SITE / "coop"
+    shutil.rmtree(out, ignore_errors=True)
+    shutil.copytree(WEB / "coop", out)
+    stamp("coop/coop.js", "tkcanvas.js", "audio.js", "manifest.json")
+    stamp("coop/index.html", "coop.js", folder=out)
+
+
 def main():
+    if sys.argv[1:] == ["coop"]:                # only that page: nothing else in docs/ changes
+        copy_coop()
+        return
     if SITE.exists():
         shutil.rmtree(SITE)
     SITE.mkdir()
@@ -226,6 +240,7 @@ def main():
     stamp("main.js", "tkcanvas.js", "audio.js", "manifest.json", "game.zip")
     stamp("index.html", "main.js")              # last: it names the finished main.js
     copy_pyodide()
+    copy_coop()
     size = sum(p.stat().st_size for p in SITE.rglob("*") if p.is_file())
     (SITE / ".nojekyll").write_text("")         # GitHub Pages: serve the files as they are
     print("docs/ ready: %d files, %.1f MB" % (len([p for p in SITE.rglob("*") if p.is_file()]), size / 1e6))

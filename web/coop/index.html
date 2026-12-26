@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Zombie Defense - Co-op test</title>
+<link rel="icon" href="data:,">
+<style>
+  html, body { margin: 0; height: 100%; background: #07080e; color: #c8d0e0;
+    font: 15px/1.5 ui-monospace, Consolas, Menlo, monospace; }
+  body { display: grid; place-items: center; overflow: hidden; }
+  #stage { position: relative; width: min(100vw, 133.333vh, 1024px); aspect-ratio: 4 / 3; }
+  canvas { width: 100%; height: 100%; display: block; image-rendering: pixelated; cursor: crosshair;
+    outline: none; background: #000; }
+  #cover { position: absolute; inset: 0; display: grid; align-content: center; justify-items: center;
+    gap: 14px; text-align: center; background: #07080eee; padding: 16px; box-sizing: border-box; }
+  #cover.see-through { background: #07080ed0; }
+  #cover.see-through h1, #cover.see-through #alone { display: none; }
+  [hidden] { display: none !important; }
+  h1 { margin: 0; font-size: 44px; line-height: 1.1; color: #8fd86a; letter-spacing: 2px; }
+  h2 { margin: 0; font-size: 26px; line-height: 1.2; color: #ffd27a; }
+  p { margin: 0; max-width: 80ch; }
+  form, .box { display: grid; gap: 14px; justify-items: center; }
+  .row { display: flex; gap: 10px; align-items: center; justify-content: center; flex-wrap: wrap; }
+  button { font: inherit; font-weight: bold; font-size: 17px; padding: 9px 22px; color: #1a1206;
+    background: #e0b050; border: 0; cursor: pointer; }
+  button:hover, button:focus-visible { background: #ffd27a; }
+  input, select { font: inherit; font-size: 17px; padding: 8px 10px; color: #f0f0f0; background: #161a2a;
+    border: 1px solid #4a5a8a; }
+  #name { width: 12ch; text-transform: uppercase; }
+  #link { width: 44ch; max-width: 70vw; font-size: 13px; }
+  #upgrades { color: #8a94aa; font-size: 13px; }
+  a { color: #e0b050; }
+  .small { font-size: 13px; color: #8a94aa; }
+  #delay { position: absolute; right: 6px; bottom: -20px; font-size: 12px; color: #8a94aa; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <canvas id="game" width="1024" height="768" tabindex="0" aria-label="Zombie Defense co-op game"></canvas>
+  <div id="delay" title="How long a key press takes to reach the server and come back"></div>
+  <div id="cover">
+    <h1>ZOMBIE DEFENSE<br>CO-OP TEST</h1>
+    <h2 id="title" role="status">Loading...</h2>
+    <p id="text"></p>
+    <p id="upgrades"></p>
+    <form id="setup" hidden>
+      <div class="row"><label for="name">Your name</label>
+        <input id="name" maxlength="10" autocomplete="off" spellcheck="false" placeholder="PLAYER"></div>
+      <div class="row" id="pick"><label for="map">Map</label>
+        <select id="map"><option value="0">Meadow</option><option value="1">Forest</option>
+          <option value="2">Wasteland</option></select></div>
+      <button id="go">Start a room</button>
+    </form>
+    <div id="invite" class="box" hidden>
+      <div class="row"><input id="link" readonly aria-label="Link for your friend">
+        <button id="copy" type="button">Copy link</button></div>
+    </div>
+    <button id="act" type="button" hidden></button>
+    <p id="keys">WASD move &middot; mouse aim &middot; left click shoot &middot; R reload &middot; F knife<br>
+       hold E on a yellow pad to build &middot; B in camp for the shop &middot; Esc pause</p>
+    <p class="small" id="alone"><a href="../">Play alone instead</a></p>
+  </div>
+</div>
+<script type="module" src="coop.js"></script>
+</body>
+</html>
