@@ -7,6 +7,7 @@ RUN pip install --no-cache-dir -r coop/requirements.txt
 COPY game/zombie_defense game/zombie_defense
 COPY web/*.py web/
 COPY docs/manifest.json docs/
+COPY docs/coop/map.png docs/coop/
 COPY coop/*.py coop/
 RUN useradd --create-home shack
 USER shack

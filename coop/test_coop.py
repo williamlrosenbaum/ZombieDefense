@@ -14,9 +14,9 @@ from tkweb import CREATE, DELETE, LOWER                          # noqa: E402
 DT = 1 / 60
 
 
-def new_game(map_index=0):
+def new_game():
     random.seed(1)
-    game = rules.CoopGame(map_index, ["BOB", "SUE"], server.assets)
+    game = rules.CoopGame(["BOB", "SUE"], server.assets)
     game.world.waves.update = lambda dt: None                   # no zombies but the test's own
     return game, game.world, *game.world.players
 
@@ -91,6 +91,28 @@ class Shared(unittest.TestCase):
         self.assertEqual((spot.level, w.coins), (1, 10_000 - cost))
 
 
+class Map(unittest.TestCase):
+    def test_every_pad_can_be_walked_to(self):
+        _game, w, bob, _sue = new_game()
+        gm = w.map
+        todo = [(int(bob.x // 32), int(bob.y // 32))]
+        seen = set(todo)
+        while todo:
+            c, r = todo.pop()
+            for tile in ((c + 1, r), (c - 1, r), (c, r + 1), (c, r - 1)):
+                if gm.in_bounds(*tile) and tile not in gm.solid and tile not in seen:
+                    seen.add(tile)
+                    todo.append(tile)
+        self.assertLessEqual(gm.spot_tiles, seen)
+
+    def test_each_pad_faces_a_road(self):
+        _game, w, _bob, _sue = new_game()
+        step = {"l": (-1, 0), "r": (1, 0), "u": (0, -1), "d": (0, 1)}
+        for c, r, way in w.map.spots:
+            self.assertNotIn((c, r), w.map.path_tiles)
+            self.assertIn((c + step[way][0], r + step[way][1]), w.map.path_tiles)
+
+
 class Drawing(unittest.TestCase):
     def test_updates_add_up_to_the_whole_picture(self):
         """A browser that got every change shows the same as one that just joined."""
@@ -120,7 +142,7 @@ class Drawing(unittest.TestCase):
                 i += 2 + n
 
         random.seed(3)
-        game = rules.CoopGame(1, ["BOB", "SUE"], server.assets)
+        game = rules.CoopGame(["BOB", "SUE"], server.assets)
         game.world.waves.timer = 0
         seen, order = {}, []
         for step in range(1800):

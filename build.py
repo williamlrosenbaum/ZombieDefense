@@ -24,7 +24,7 @@ GAME = HERE / "game"
 WEB, SITE = HERE / "web", HERE / "docs"
 SHEET = 2048
 sys.dont_write_bytecode = True
-sys.path[:0] = [str(WEB), str(GAME)]
+sys.path[:0] = [str(WEB), str(GAME), str(HERE / "coop")]
 
 import tkweb                                                    # noqa: E402
 sys.modules["tkinter"] = tkweb
@@ -212,12 +212,16 @@ def stamp(page, *names, folder=SITE):
 
 
 def copy_coop():
-    """The page for the two-player test, in docs/coop/. It draws with the files next to it, so it
-    is made last. The game itself runs on the server for that one: see coop/."""
+    """The two-player page and its map, in docs/coop/. It draws with the files next to it, so it is
+    made last. The game itself runs on the server for that one: see coop/."""
+    import coop_map                             # here, because it adds to the map art
     out = SITE / "coop"
     shutil.rmtree(out, ignore_errors=True)
     shutil.copytree(WEB / "coop", out)
+    b = MapRenderer(GameMap(coop_map.MAP)).render()
+    (out / "map.png").write_bytes(encode_png(b.w, b.h, bytes(b.data)))
     stamp("coop/coop.js", "tkcanvas.js", "audio.js", "manifest.json")
+    stamp("coop/coop.js", "map.png", folder=out)
     stamp("coop/index.html", "coop.js", folder=out)
 
 

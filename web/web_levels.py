@@ -1,8 +1,8 @@
 """The demo's upgrade trees. At set amounts of XP the game holds still and the player picks one of
 three cards: the next step in two different trees, or something to use right away. Every tree can
 be climbed to its third step, but only one of them to its end, the special ability. Inside a tree,
-taking one of two steps locks the other. T shows all the trees (web_tree.py). Importing this file
-switches it on; the desktop game has none.
+taking one of two steps locks the other. The pause menu shows all the trees (web_tree.py), and so
+does T. Importing this file switches it on; the desktop game has none.
 
 To change what a step gives: its words are in TREES, and has("its key") is checked where it works."""
 import math
@@ -12,16 +12,16 @@ from zombie_defense import config as C
 from zombie_defense.content import art_items as AI
 from zombie_defense.engine.pixels import PixelBuffer
 from zombie_defense.engine.scene import Scene
-from zombie_defense.engine.ui import Panel, Text, dim_image, select_frame, wrap
+from zombie_defense.engine.ui import Menu, MenuItem, Panel, Text, dim_image, select_frame, wrap
 from zombie_defense.game import world as world_module
 from zombie_defense.game.defenses import DefenseSpot, ShotgunTrap, Turret
-from zombie_defense.game.hud import DIM, GREEN, RED, WHITE, Gauge
+from zombie_defense.game.hud import DIM, WHITE, Gauge
 from zombie_defense.game.pickups import BandagePickup, CoinPickup, GrenadePickup
 from zombie_defense.game.projectiles import Bullet
 from zombie_defense.game.weapons import WEAPON_CLASSES, Knife
 from zombie_defense.game.world import World
 from zombie_defense.game.zombies import Zombie
-from zombie_defense.scenes import gameplay
+from zombie_defense.scenes import gameplay, pause
 
 CHOICES = [1000, 5000, 12000, 20000, 30000]     # the XP for each choice ...
 CHOICE_STEP = 10000                             # ... and after those, one every this many
@@ -103,18 +103,19 @@ def _plus_heart():
 
 
 class Node:
-    """One step in a tree. `kids` are the steps it opens up."""
+    """One step in a tree. `does` is all the player reads about it, so keep it short: two lines on
+    a card. `kids` are the steps it opens up."""
 
-    def __init__(self, key, name, gives, about, icon, *kids):
-        self.key, self.name, self.gives, self.about = key, name, gives, about
+    def __init__(self, key, name, does, icon, *kids):
+        self.key, self.name, self.does = key, name, does
         self.icon, self.kids = icon, kids
 
 
 class Branch(Node):
     """`ability` comes after either of its two upgrades."""
 
-    def __init__(self, key, name, gives, about, icon, ability, *kids):
-        super().__init__(key, name, gives, about, icon, *kids)
+    def __init__(self, key, name, does, icon, ability, *kids):
+        super().__init__(key, name, does, icon, *kids)
         self.ability = ability
 
 
@@ -123,52 +124,43 @@ def _gun(key):
 
 
 TREES = [
-    Node("gunner", "GUNNER", "+15% DAMAGE", "FOR EVERY GUN YOU CARRY", _gun("rifle"),
-         Branch("rapid", "RAPID FIRE", "+15% FIRE RATE", "FOR EVERY GUN YOU CARRY", _gun("lmg"),
-                Node("storm", "BULLET STORM", "NO RELOADING", "YOUR GUNS NEVER RUN DRY", _gun("smg")),
-                Node("drum", "DRUM MAG", "+40% BULLETS", "IN EVERY MAGAZINE", _magazine),
-                Node("hands", "QUICK HANDS", "35% FASTER", "RELOADING", _arrows)),
-         Branch("marksman", "MARKSMAN", "+1 ZOMBIE", "EVERY BULLET GOES THROUGH ONE MORE",
-                _gun("sniper"),
-                Node("blast", "BLAST ROUNDS", "EXPLOSIONS", "EVERY 4TH BULLET BLOWS UP WHERE IT HITS",
-                     lambda: AI.grenade()),
-                Node("lucky", "LUCKY SHOT", "2X DAMAGE", "FOR 15 BULLETS IN 100", lambda: AI.crit_spot(0)),
-                Node("barrel", "LONG BARREL", "+30% RANGE", "FOR EVERY GUN YOU CARRY", AI.bullet_icon))),
-    Node("engineer", "ENGINEER", "+20% DAMAGE", "FOR YOUR TRAPS AND TURRETS", _turret,
-         Branch("expert", "TURRET EXPERT", "+25% FIRE RATE", "FOR YOUR TURRETS",
-                lambda: AI.turret_head(4),
-                Node("overdrive", "OVERDRIVE", "NON-STOP FIRE", "TURRETS AND TRAPS NEVER RELOAD", _bolt),
-                Node("eagle", "EAGLE EYE", "+25% RANGE", "FOR YOUR TURRETS", lambda: AI.crit_spot(0)),
-                Node("shells", "HOT SHELLS", "+1 ZOMBIE", "TURRET SHOTS GO THROUGH ONE MORE",
-                     AI.bullet_icon)),
-         Branch("fortifier", "FORTIFIER", "+50% HEALTH", "FOR YOUR TRAPS AND TURRETS",
-                lambda: AI.turret_base(5),
-                Node("shock", "SHOCK FIELD", "ZAP AND SLOW", "ZOMBIES NEAR YOUR TRAPS AND TURRETS",
-                     _bolt),
-                Node("scrapper", "SCRAPPER", "+20% COINS", "AND THEY FLY TO YOU FROM FURTHER AWAY",
-                     lambda: AI.coin(0)),
-                Node("mend", "SELF-REPAIR", "SLOW REPAIRS", "TRAPS AND TURRETS FIX THEMSELVES UNLESS BROKEN",
-                     _wrench))),
-    Node("survivor", "SURVIVOR", "+25 HEALTH", "MORE MAX HEALTH", AI.heart,
-         Branch("juggernaut", "JUGGERNAUT", "+50 ARMOR", "MORE MAX ARMOR, AND 50 RIGHT NOW", AI.vest,
-                Node("living", "LIVING ARMOR", "IT GROWS BACK", "ONCE NOTHING HITS YOU FOR 4 SECONDS", _shield),
-                Node("spikes", "SPIKED ARMOR", "HITS BACK", "HURTS ZOMBIES THAT HIT YOUR ARMOR", AI.vest),
-                Node("plates", "HARD PLATES", "-20% DAMAGE", "WHILE YOU WEAR ARMOR", _shield)),
-         Branch("medic", "MEDIC", "+1 MEDKIT", "CARRY ONE MORE, AND BANDAGES HEAL 40", AI.medkit,
-                Node("wind", "SECOND WIND", "GET BACK UP", "AT FULL HEALTH, ONCE EVERY 3 MINUTES. COSTS NO LIFE",
-                     _plus_heart),
-                Node("feet", "FAST FEET", "+10% SPEED", "OUTRUN MORE OF THEM", _boot),
-                Node("doctor", "CAMP DOCTOR", "CAMP HEALS", "SLOWLY, ALL THE TIME", AI.tent_icon))),
-    Node("brawler", "BRAWLER", "+100% KNIFE", "MORE KNIFE DAMAGE. F OR RIGHT CLICK", _gun("knife"),
-         Branch("berserker", "BERSERKER", "+40% SWINGS", "SWING THE KNIFE FASTER", _arrows,
-                Node("whirl", "WHIRLWIND", "HIT THEM ALL", "EVERY SWING GOES ALL AROUND YOU", _swirl),
-                Node("blade", "LONG BLADE", "+35% REACH", "FOR THE KNIFE", _gun("knife")),
-                Node("sprint", "SPRINTER", "+12% SPEED", "CLOSE IN FASTER", _boot)),
-         Branch("thirst", "BLOODTHIRST", "+%d HEALTH" % DRAIN, "FOR EVERY KNIFE KILL", AI.heart,
-                Node("execute", "EXECUTIONER", "FINISH THEM", "THE KNIFE KILLS ANYTHING UNDER HALF HEALTH, BAR BOSSES",
+    Node("gunner", "GUNNER", "+15% GUN DAMAGE", _gun("rifle"),
+         Branch("rapid", "RAPID FIRE", "YOUR GUNS FIRE 15% FASTER", _gun("lmg"),
+                Node("storm", "BULLET STORM", "YOUR GUNS NEVER NEED TO RELOAD", _gun("smg")),
+                Node("drum", "DRUM MAG", "+40% BULLETS IN EVERY MAGAZINE", _magazine),
+                Node("hands", "QUICK HANDS", "RELOAD 35% FASTER", _arrows)),
+         Branch("marksman", "MARKSMAN", "BULLETS GO THROUGH 1 MORE ZOMBIE", _gun("sniper"),
+                Node("blast", "BLAST ROUNDS", "EVERY 4TH BULLET EXPLODES", lambda: AI.grenade()),
+                Node("lucky", "LUCKY SHOT", "15% CHANCE OF DOUBLE DAMAGE", lambda: AI.crit_spot(0)),
+                Node("barrel", "LONG BARREL", "+30% GUN RANGE", AI.bullet_icon))),
+    Node("engineer", "ENGINEER", "+20% TRAP AND TURRET DAMAGE", _turret,
+         Branch("expert", "TURRET EXPERT", "TURRETS FIRE 25% FASTER", lambda: AI.turret_head(4),
+                Node("overdrive", "OVERDRIVE", "TRAPS AND TURRETS NEVER RELOAD", _bolt),
+                Node("eagle", "EAGLE EYE", "+25% TURRET RANGE", lambda: AI.crit_spot(0)),
+                Node("shells", "HOT SHELLS", "TURRETS SHOOT THROUGH 1 MORE ZOMBIE", AI.bullet_icon)),
+         Branch("fortifier", "FORTIFIER", "+50% TRAP AND TURRET HEALTH", lambda: AI.turret_base(5),
+                Node("shock", "SHOCK FIELD", "TRAPS AND TURRETS ZAP AND SLOW ZOMBIES", _bolt),
+                Node("scrapper", "SCRAPPER", "+20% COINS, PULLED IN FROM FURTHER", lambda: AI.coin(0)),
+                Node("mend", "SELF-REPAIR", "DAMAGED TRAPS AND TURRETS FIX THEMSELVES", _wrench))),
+    Node("survivor", "SURVIVOR", "+25 MAX HEALTH", AI.heart,
+         Branch("juggernaut", "JUGGERNAUT", "+50 MAX ARMOR, AND 50 NOW", AI.vest,
+                Node("living", "LIVING ARMOR", "ARMOR GROWS BACK WHEN NOTHING HITS YOU", _shield),
+                Node("spikes", "SPIKED ARMOR", "HURTS ZOMBIES THAT HIT YOUR ARMOR", AI.vest),
+                Node("plates", "HARD PLATES", "20% LESS DAMAGE WHILE YOU WEAR ARMOR", _shield)),
+         Branch("medic", "MEDIC", "+1 MEDKIT, AND BETTER BANDAGES", AI.medkit,
+                Node("wind", "SECOND WIND", "GET BACK UP ONCE EVERY 3 MINUTES", _plus_heart),
+                Node("feet", "FAST FEET", "MOVE 10% FASTER", _boot),
+                Node("doctor", "CAMP DOCTOR", "THE CAMP SLOWLY HEALS", AI.tent_icon))),
+    Node("brawler", "BRAWLER", "DOUBLE KNIFE DAMAGE", _gun("knife"),
+         Branch("berserker", "BERSERKER", "SWING THE KNIFE 40% FASTER", _arrows,
+                Node("whirl", "WHIRLWIND", "THE KNIFE HITS ALL AROUND YOU", _swirl),
+                Node("blade", "LONG BLADE", "+35% KNIFE REACH", _gun("knife")),
+                Node("sprint", "SPRINTER", "MOVE 12% FASTER", _boot)),
+         Branch("thirst", "BLOODTHIRST", "+%d HEALTH FOR EVERY KNIFE KILL" % DRAIN, AI.heart,
+                Node("execute", "EXECUTIONER", "THE KNIFE FINISHES ZOMBIES UNDER HALF HEALTH",
                      AI.skull_icon),
-                Node("skin", "THICK SKIN", "+30 HEALTH", "MORE MAX HEALTH", _plus_heart),
-                Node("knockout", "KNOCKOUT", "BIG KNOCKBACK", "THE KNIFE SENDS ZOMBIES FLYING", _swirl))),
+                Node("skin", "THICK SKIN", "+30 MAX HEALTH", _plus_heart),
+                Node("knockout", "KNOCKOUT", "THE KNIFE SENDS ZOMBIES FLYING", _swirl))),
 ]
 
 
@@ -195,8 +187,8 @@ COLORS = {"gunner": (255, 150, 140), "engineer": (120, 205, 245), "survivor": (1
 class Supply:
     """A card to use right away. `useful` says if it would do anything now."""
 
-    def __init__(self, key, name, gives, about, icon, useful, use):
-        self.key, self.name, self.gives, self.about = key, name, gives, about
+    def __init__(self, key, name, does, icon, useful, use):
+        self.key, self.name, self.does = key, name, does
         self.icon, self.useful, self.use = icon, useful, use
 
 
@@ -227,20 +219,20 @@ def _fix_all(p):
 
 
 SUPPLIES = [
-    Supply("coins", "COINS", "+%d COINS" % COIN_CARD, "TO SPEND RIGHT NOW", lambda: AI.coin(0),
+    Supply("coins", "COINS", "+%d COINS" % COIN_CARD, lambda: AI.coin(0),
            lambda p: True, _coin_card),
-    Supply("health", "PATCH UP", "FULL HEALTH", "RIGHT NOW", AI.heart,
+    Supply("health", "PATCH UP", "FULL HEALTH", AI.heart,
            lambda p: p.hp <= p.max_hp * 0.7, _heal),
-    Supply("armor", "FRESH VEST", "FULL ARMOR", "RIGHT NOW", AI.vest,
+    Supply("armor", "FRESH VEST", "FULL ARMOR", AI.vest,
            lambda p: p.armor <= p.max_armor * 0.6, _armor),
-    Supply("medkits", "MEDICAL BAG", "FULL MEDKITS", "AS MANY AS YOU CAN CARRY", AI.medkit,
+    Supply("medkits", "MEDICAL BAG", "FILLS UP YOUR MEDKITS", AI.medkit,
            lambda p: p.medkits < p.max_medkits, _medkits),
-    Supply("grenades", "GRENADE BOX", "%d GRENADES" % GrenadePickup.MAX, "AS MANY AS YOU CAN CARRY",
+    Supply("grenades", "GRENADE BOX", "FILLS UP YOUR GRENADES",
            AI.grenade, lambda p: p.grenades < GrenadePickup.MAX - 1, _grenades),
-    Supply("camp", "CAMP REPAIR", "+%d CAMP" % CAMP_CARD, "FIXES UP THE CAMP RIGHT NOW", AI.tent_icon,
+    Supply("camp", "CAMP REPAIR", "+%d CAMP HEALTH" % CAMP_CARD, AI.tent_icon,
            lambda p: p.world.camp.hp <= p.world.camp.max_hp - 100,
            lambda p: p.world.camp.repair(CAMP_CARD)),
-    Supply("fix", "REPAIR CREW", "FIX DEFENSES", "EVERY TRAP AND TURRET, BROKEN ONES TOO", _wrench,
+    Supply("fix", "REPAIR CREW", "FIXES EVERY TRAP AND TURRET", _wrench,
            lambda p: sum(s.damaged for s in p.world.spots) >= 2, _fix_all),
 ]
 
@@ -585,7 +577,7 @@ class ChoiceScene(Scene):
 
     transparent = True
     LOCK = 0.5                  # seconds before a card can be picked, so a stray shot doesn't
-    W, H, GAP, Y = 300, 286, 22, 256
+    W, H, GAP, Y = 304, 216, 20, 280
 
     def __init__(self, app, game):
         super().__init__(app)
@@ -596,51 +588,36 @@ class ChoiceScene(Scene):
         self.audio.sfx("sting_clear")
         self.image(0, 0, dim_image(150))
         cx, tags = C.SCREEN_W // 2, self.tags()
-        Text(self.canvas, tags, cx, 144, "LEVEL %d" % (self.upgrades.picks + 2), C.UI_GOLD, 5, "n",
+        Text(self.canvas, tags, cx, 176, "LEVEL %d" % (self.upgrades.picks + 2), C.UI_GOLD, 6, "n",
              gradient=True)
+        Text(self.canvas, tags, cx, 240, "CHOOSE ONE", WHITE, 2, "n")
         self.offer = self.upgrades.offer()
         n = len(self.offer)
-        Text(self.canvas, tags, cx, 208, "CLIMB A TREE, OR TAKE SOMETHING TO USE NOW", WHITE, 2, "n")
         left = cx - (n * self.W + (n - 1) * self.GAP) // 2
         self.xs = [left + i * (self.W + self.GAP) for i in range(n)]
-        self.icons = [card.icon().to_photo(3) for card in self.offer]
+        self.icons = [card.icon().to_photo(4) for card in self.offer]
         for i, card in enumerate(self.offer):
             self.draw_card(self.xs[i], i, card)
         self.frame = self.image(0, 0, select_frame(self.W + 12, self.H + 12))
-        Text(self.canvas, tags, cx, self.Y + self.H + 22,
-             "CLICK A CARD, OR PRESS ITS NUMBER     T: SEE ALL THE TREES", DIM, 2, "n")
         self.index = 0
         self.point(0)
 
     def draw_card(self, x, i, card):
+        """Its number, what it is and what it does. A step in a tree also gets a row of dots: how
+        far up its tree it is."""
         c, tags, mid, y = self.canvas, self.tags(), x + self.W // 2, self.Y
         Panel(c, tags, x, y, self.W, self.H)
-        Text(c, tags, x + 22, y + 18, str(i + 1), DIM, 2)
-        supply = isinstance(card, Supply)
-        if supply:
-            color, tag = WHITE, "USE IT NOW"
-        else:
-            tree = tree_of(card)
-            color = COLORS[tree.key]
-            tag = "%s %d/%d" % (tree.name, len(self.upgrades.paths[tree.key]) + 1, END)
-        Text(c, tags, mid, y + 18, tag, DIM, 2, "n")
-        self.image(mid, y + 64, self.icons[i], "center")
-        Text(c, tags, mid, y + 98, card.name, color, 3, "n")
-        Text(c, tags, mid, y + 128, card.gives, GREEN, 3, "n")
-        for n, line in enumerate(wrap(card.about, 2, self.W - 36).split("\n")):
-            Text(c, tags, mid, y + 158 + n * 18, line, WHITE, 2, "n")
-        if supply:
-            return
-        ends = [card.ability] if isinstance(card, Branch) else [b.ability for b in card.kids]
-        lines = [("LEADS TO " if not n else "OR ") + end.name for n, end in enumerate(ends)]
-        for n, line in enumerate(lines):
-            Text(c, tags, mid, y + 216 + n * 18, line, C.UI_GOLD, 2, "n")
-        other = rival(card)
-        if other:
-            Text(c, tags, mid, y + 252, "LOCKS " + other.name, RED, 2, "n")
-        elif not card.kids:
-            Text(c, tags, mid, y + 234, "SPECIAL ABILITY", C.UI_GOLD, 2, "n")
-            Text(c, tags, mid, y + 252, "LOCKS THE OTHER ENDS", RED, 2, "n")
+        Text(c, tags, x + 18, y + 16, str(i + 1), DIM, 2)
+        tree = None if isinstance(card, Supply) else tree_of(card)
+        self.image(mid, y + 62, self.icons[i], "center")
+        Text(c, tags, mid, y + 108, card.name, COLORS[tree.key] if tree else WHITE, 3, "n")
+        for n, line in enumerate(wrap(card.does, 2, self.W - 44).split("\n")):
+            Text(c, tags, mid, y + 142 + n * 20, line, WHITE, 2, "n")
+        if tree:
+            step = len(self.upgrades.paths[tree.key])
+            for n in range(END):
+                self.rect(mid - 31 + n * 18, y + 192, 8, 8,
+                          "#%02x%02x%02x" % COLORS[tree.key] if n <= step else "#3a3f50")
 
     def exit(self):
         self.audio.music.set_volume(self.audio.music_volume)
@@ -663,9 +640,6 @@ class ChoiceScene(Scene):
             self.point((self.index - 1) % n)
         if inp.hit("right", "d"):
             self.point((self.index + 1) % n)
-        if inp.hit("t"):
-            self.app.push(TreeScene(self.app, self.upgrades))
-            return
         if self.time < self.LOCK:
             return
         for i in range(n):
@@ -695,6 +669,14 @@ class TreeGameplayScene(gameplay.GameplayScene):
         super().update(dt)
 
 
+def pause_menu(scene, x, y, items, **kwargs):
+    """The game's own pause menu, with the trees in it."""
+    upgrades = scene.game.world.player.upgrades
+    trees = MenuItem("UPGRADE TREES", lambda: scene.app.push(TreeScene(scene.app, upgrades)))
+    return Menu(scene, x, y, items[:1] + [trees] + items[1:], **{**kwargs, "spacing": 42})
+
+
+pause.Menu = pause_menu
 gameplay.HUD = TreeHUD
 gameplay.GameplayScene = TreeGameplayScene
 

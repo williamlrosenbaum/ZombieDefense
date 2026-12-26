@@ -14,18 +14,18 @@ import web_levels
 import web_lives
 import web_waves
 from zombie_defense import config as C
-from zombie_defense.content.maps import MAPS
 from zombie_defense.engine.audio import AudioEngine, _SilentBackend
 from zombie_defense.engine.font import FONT
 from zombie_defense.engine.input import Input
 from zombie_defense.engine.scene import Scene
-from zombie_defense.engine.ui import wrap
+from zombie_defense.engine.ui import Text
 from zombie_defense.game import world as world_module
 from zombie_defense.game.entity import SpriteItem
 from zombie_defense.game.hud import RED, WHITE
 from zombie_defense.scenes import gameplay
 from zombie_defense.scenes.shop import ShopOverlay
 
+from coop_map import MAP
 from netcanvas import NetCanvas
 
 LIVES = 4                       # shared
@@ -344,6 +344,29 @@ class CoopHUD(gameplay.HUD):
         super().__init__(scene, world)
         for i, item in enumerate(self.life_icons):      # room for a fourth heart
             self.canvas.coords(item, 74 + i * 17, 57)
+        self.level_does = Text(self.canvas, scene.tags("hud"), C.SCREEN_W // 2, C.SCREEN_H // 2 - 18, "",
+                               WHITE, 2, "center")
+        self.tip.move_to(C.SCREEN_W // 2, 68)           # the camp is where these would be
+        self.prompt.move_to(C.SCREEN_W // 2 - 32, C.SCREEN_H - 58)
+
+    def show_level(self, level, card):
+        """What the pair just got."""
+        self.show_banner("LEVEL %d" % level, card.name, WHITE, 3.5)
+        tree = None if isinstance(card, web_levels.Supply) else web_levels.tree_of(card)
+        self.banner.set("LEVEL %d" % level, C.UI_GOLD)
+        self.banner_sub.set(card.name, web_levels.COLORS[tree.key] if tree else WHITE)
+        self.banner_sub.move_to(C.SCREEN_W // 2, C.SCREEN_H // 2 - 44)
+        self.level_does.set(card.does, WHITE)
+
+    def show_banner(self, *args, **kwargs):
+        super().show_banner(*args, **kwargs)
+        self.banner_sub.move_to(C.SCREEN_W // 2, C.SCREEN_H // 2 - 30)
+        self.level_does.set("")
+
+    def update(self, dt):
+        super().update(dt)
+        if self.banner_t <= 0:
+            self.level_does.set("")
 
 
 class Screen(Scene):
@@ -391,12 +414,12 @@ class Screen(Scene):
 
 # ---------------------------------------------------------------- the whole game
 class CoopGame(Scene):
-    def __init__(self, map_index, names, assets):
+    def __init__(self, names, assets, mapdef=MAP):
         self.inputs = [RemoteInput(), RemoteInput()]
         self.net = NetCanvas()
         super().__init__(Desk(self.net, self.inputs[0], NetAudio(), assets))
         self.shake = 0.0
-        self.mapdef = MAPS[map_index]
+        self.mapdef = mapdef
         self.world = CoopWorld(self, self.mapdef, names)
         self.screens = [Screen(self, p) for p in self.world.players]
         self.music = gameplay.MusicDirector(self)
@@ -437,9 +460,8 @@ class CoopGame(Scene):
         card = self.world.level_up()
         self.taken.append(card.name)
         self.app.audio.sfx("sting_clear")
-        sub = "LEVEL %d: %s\n%s" % (self.world.player.upgrades.picks + 1, card.gives, card.about)
-        tree = None if isinstance(card, web_levels.Supply) else web_levels.tree_of(card)
-        self.banner(card.name, wrap(sub, 3, 940), web_levels.COLORS[tree.key] if tree else C.UI_GOLD, 4.0)
+        for screen in self.screens:
+            screen.hud.show_level(self.world.player.upgrades.picks + 1, card)
 
     def handle_events(self):
         w = self.world

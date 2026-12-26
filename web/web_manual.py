@@ -80,7 +80,7 @@ PAGES = [
             ("", W),
             ("WHAT YOU TAKE STAYS, EVEN IF YOU GO DOWN.", W),
             ("", W),
-            ("PRESS T TO SEE ALL THE TREES.", B),
+            ("THE PAUSE MENU SHOWS ALL THE TREES. SO DOES T.", B),
         ]),
     ]),
     ("CONTROLS", [
