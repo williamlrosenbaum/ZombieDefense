@@ -24,7 +24,7 @@ GAME = HERE / "game"
 WEB, SITE = HERE / "web", HERE / "docs"
 SHEET = 2048
 sys.dont_write_bytecode = True
-sys.path[:0] = [str(WEB), str(GAME), str(HERE / "coop")]
+sys.path[:0] = [str(WEB), str(GAME)]
 
 import tkweb                                                    # noqa: E402
 sys.modules["tkinter"] = tkweb
@@ -38,10 +38,11 @@ from zombie_defense.content.art_scenes import paint_scene       # noqa: E402
 from zombie_defense.content.art_tiles import MapRenderer        # noqa: E402
 from zombie_defense.content.assets import Assets                # noqa: E402
 from zombie_defense.content.maps import MAPS                    # noqa: E402
+import web_maps                                                 # noqa: E402  (adds a map)
 from zombie_defense.content.sound import sound_steps            # noqa: E402
 from zombie_defense.game.tilemap import GameMap                 # noqa: E402
 
-SCENES = ["title", "card0", "card1", "card2", "victory", "gameover"]     # what Arcade shows
+SCENES = ["title", "card0", "card1", "card2", "card3", "victory", "gameover"]     # what Arcade shows
 # what Arcade plays, in the order it is downloaded
 TRACKS = ["menu", "build", "combat1", "combat2", "danger", "boss", "combat3", "gameover"]
 
@@ -166,7 +167,8 @@ def bake():
     names = list(assets.images)
     ids = sheets.add_all([assets.images[n] for n in names]
                          + [p for v in assets.rotated.values() for p in v])
-    out = {"images": dict(zip(names, ids)), "rotated": {}, "maps": {}, "scenes": {}}
+    out = {"images": dict(zip(names, ids)), "rotated": {}, "maps": {}, "scenes": {},
+           "map_names": [m.name for m in MAPS]}
     k = len(names)
     for n, v in assets.rotated.items():
         out["rotated"][n] = ids[k:k + len(v)]
@@ -176,7 +178,7 @@ def bake():
         b = MapRenderer(GameMap(m)).render()
         out["maps"][m.index] = sheets.add_whole(b.w, b.h, b.data)
     for n in SCENES:
-        b = paint_scene(n)
+        b = web_maps.paint_card(int(n[4:])) if n.startswith("card") else paint_scene(n)
         out["scenes"][n] = sheets.add_whole(b.w, b.h, b.data)
     out["audio"] = bake_sound()
     out["pictures"], out["sheets"] = sheets.pictures, sheets.files
@@ -212,16 +214,12 @@ def stamp(page, *names, folder=SITE):
 
 
 def copy_coop():
-    """The two-player page and its map, in docs/coop/. It draws with the files next to it, so it is
-    made last. The game itself runs on the server for that one: see coop/."""
-    import coop_map                             # here, because it adds to the map art
+    """The two-player page, in docs/coop/. It draws with the files next to it, so it is made last.
+    The game itself runs on the server for that one: see coop/."""
     out = SITE / "coop"
     shutil.rmtree(out, ignore_errors=True)
     shutil.copytree(WEB / "coop", out)
-    b = MapRenderer(GameMap(coop_map.MAP)).render()
-    (out / "map.png").write_bytes(encode_png(b.w, b.h, bytes(b.data)))
     stamp("coop/coop.js", "tkcanvas.js", "audio.js", "manifest.json")
-    stamp("coop/coop.js", "map.png", folder=out)
     stamp("coop/index.html", "coop.js", folder=out)
 
 
@@ -237,7 +235,8 @@ def main():
         for p in sorted((GAME / "zombie_defense").rglob("*.py")):
             z.write(p, p.relative_to(GAME).as_posix())
         for name in ("tkweb.py", "web_main.py", "web_manual.py", "web_lives.py",
-                     "web_waves.py", "web_crits.py", "web_levels.py", "web_tree.py", "web_scores.py"):
+                     "web_waves.py", "web_crits.py", "web_levels.py", "web_tree.py", "web_scores.py",
+                     "web_maps.py", "web_menu.py"):
             z.write(WEB / name, name)
     for name in ("index.html", "tkcanvas.js", "audio.js", "main.js"):
         shutil.copy(WEB / name, SITE / name)

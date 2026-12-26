@@ -12,6 +12,7 @@ from contextlib import contextmanager
 import web_main                                                 # noqa: F401  (switches the web rules on)
 import web_levels
 import web_lives
+import web_maps
 import web_waves
 from zombie_defense import config as C
 from zombie_defense.engine.audio import AudioEngine, _SilentBackend
@@ -25,7 +26,6 @@ from zombie_defense.game.hud import RED, WHITE
 from zombie_defense.scenes import gameplay
 from zombie_defense.scenes.shop import ShopOverlay
 
-from coop_map import MAP
 from netcanvas import NetCanvas
 
 LIVES = 4                       # shared
@@ -346,8 +346,6 @@ class CoopHUD(gameplay.HUD):
             self.canvas.coords(item, 74 + i * 17, 57)
         self.level_does = Text(self.canvas, scene.tags("hud"), C.SCREEN_W // 2, C.SCREEN_H // 2 - 18, "",
                                WHITE, 2, "center")
-        self.tip.move_to(C.SCREEN_W // 2, 68)           # the camp is where these would be
-        self.prompt.move_to(C.SCREEN_W // 2 - 32, C.SCREEN_H - 58)
 
     def show_level(self, level, card):
         """What the pair just got."""
@@ -414,7 +412,7 @@ class Screen(Scene):
 
 # ---------------------------------------------------------------- the whole game
 class CoopGame(Scene):
-    def __init__(self, names, assets, mapdef=MAP):
+    def __init__(self, names, assets, mapdef=web_maps.FROZEN_PASS):
         self.inputs = [RemoteInput(), RemoteInput()]
         self.net = NetCanvas()
         super().__init__(Desk(self.net, self.inputs[0], NetAudio(), assets))

@@ -11,6 +11,8 @@ unchanged; the pieces that can't work in a browser are swapped here, before it l
 - weak spots   -> web_crits.py: a boss's next one comes after 3 hits, not 3 seconds
 - pacing       -> web_waves.py: hidden waves that overlap and build from easy to hard
 - levels       -> web_levels.py: upgrade trees to climb as your XP goes up, drawn by web_tree.py
+- maps         -> web_maps.py: a fourth one, Frozen Pass
+- start screen -> web_menu.py: single player or co-op, on every map
 - leaderboard  -> web_scores.py: one top 5 per map for all visitors, and the name box
 """
 import json
@@ -41,15 +43,12 @@ import web_crits                                                # noqa: E402,F40
 import web_lives                                                # noqa: E402,F401
 import web_levels                                               # noqa: E402,F401
 import web_manual                                               # noqa: E402,F401
+import web_maps                                                 # noqa: E402,F401
+import web_menu                                                 # noqa: E402,F401  (before web_scores)
 import web_scores                                               # noqa: E402,F401
 import web_waves                                                # noqa: E402,F401
 from zombie_defense.scenes.arcade import ArcadeSelectScene      # noqa: E402
 from zombie_defense.scenes.gameplay import GameplayScene        # noqa: E402
-
-
-# the words at the top of the map select, wherever it is opened from
-ArcadeSelectScene.heading, ArcadeSelectScene.heading_size = "ZOMBIE DEFENSE", 7
-ArcadeSelectScene.tagline = "DEMO VERSION OF ZOMBIE DEFENSE BUILT FOR THE WEB."
 
 
 class WebTitle(ArcadeSelectScene):

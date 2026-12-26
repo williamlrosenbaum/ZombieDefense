@@ -23,13 +23,16 @@ On phones and tablets with no mouse, the page asks visitors to play on a compute
 
 `docs/coop/` is the page and `coop/` is the server that runs the game for both players. One player
 opens a room and sends the other its private link. They share the coins, the level and four lives;
-each level sends the pair a random step down one of the upgrade trees. Co-op has its own map, Frozen
-Pass (`coop/coop_map.py`), which the one-player game does not have. To try it on one computer:
+each level sends the pair a random step down one of the upgrade trees. It plays on every map; the
+start screen opens the page with the chosen one (`?map=3`). To try it on one computer:
 
 ```
 pip install -r coop/requirements.txt
 python coop/server.py
 ```
+
+Finished games go to the shared leaderboard with both names if `SCORES_URL` says where that is (see
+`docker-compose.yml` in the homelab repo).
 
 The page looks for the server at `coop/ws` on its own address, so a web server has to pass that on:
 the `nginx/` folder and `docker-compose.yml` of the homelab repo do. Add `?lag=80` to the page's
@@ -58,16 +61,17 @@ Python 3.8+ with Tk 8.6+. The first launch takes a little longer while it makes 
 | `web/web_crits.py` | The demo's boss weak spots: the next one comes up after 3 hits |
 | `web/web_levels.py` | The demo's upgrade trees: the XP for each choice, what every step gives, and the three cards to pick from |
 | `web/web_tree.py` | The wheel that shows all the trees (T while playing) |
+| `web/web_maps.py` | The demo's fourth map, Frozen Pass, and the map pictures of the start screen |
+| `web/web_menu.py` | The demo's start screen: four maps, each with Single player and Co-op |
 | `web/web_scores.py` | The demo's shared leaderboard and name box; the service behind it is `zombie-scores/` in the homelab repo |
 | `web/web_manual.py` | The demo's own manual pages, tips and pause note |
 | `web/main.js`, `web/index.html` | The page: loading, keys and mouse, frame loop |
 | `coop/rules.py` | Co-op: two survivors in the one-player game's own code, and the shared rules |
-| `coop/coop_map.py` | Co-op: its own map, and how it looks |
 | `coop/netcanvas.py` | Co-op: works out what changed on screen, so browsers only get that |
 | `coop/server.py` | Co-op: rooms, joining, dropping out and coming back |
 | `web/coop/` | Co-op: the page. It moves your survivor right away and lets the server correct it |
 | `build.py` | Bakes the sprites into picture sheets, packs the sounds, adds Pyodide, and writes `docs/` |
 
-After changing anything in `game/` or `web/`, run `python build.py`. If only `web/coop/` or
-`coop/coop_map.py` changed, `python build.py coop` is enough. Co-op's tests: `python -m unittest discover coop`.
+After changing anything in `game/` or `web/`, run `python build.py`. If only `web/coop/`
+changed, `python build.py coop` is enough. Co-op's tests: `python -m unittest discover coop`.
 Add `?mute` to the address to test without sound, or `?perf` to see how long each frame takes.
