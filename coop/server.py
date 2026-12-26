@@ -2,12 +2,13 @@
 draw what comes back. nginx passes /zombie-defense/coop/ws here.
 
 One WebSocket per player. The browser opens it, and its first message says what it wants:
-  {"new": map, "name": "BOB"}                     open a room; the answer has its code
+  {"new": 1, "name": "BOB"}                       open a room; the answer has its code
   {"room": code, "name": "SUE"}                   join it
   {"room": code, "token": "...", "name": ""}      come back to it, after a reload or a dropped connection
 After that:
   [seq, mouse x, mouse y, "+w", "-w", "!1", ...]  sixty times a second (rules.RemoteInput has the codes)
-  {"again": map}                                  another game, once one is over
+  [-n, frames a second, delay, ...]               once a second: n comes back at once, as "pong"
+  {"again": 1}                                    another game, once one is over
   {"go": 1}                                       stop pausing, or stop waiting for whoever left
 
 A room lives in memory only. It closes when both have been gone for a minute.
@@ -49,15 +50,18 @@ IDLE = 900                      # seconds without any key or mouse from anyone
 STEP = 1 / 60
 SEND_EVERY = 2                  # game steps per update: 30 updates a second
 BEHIND = 45                     # updates waiting to go out before a slow connection starts afresh
-MAPS = len(rules.MAPS)
 
 MANIFEST = (REPO / "docs" / "manifest.json").read_bytes()
-VERSION = hashlib.sha256(MANIFEST).hexdigest()[:10]     # the browser needs the same pictures
+MAP_PICTURE = (REPO / "docs" / "coop" / "map.png").read_bytes()
+VERSION = hashlib.sha256(MANIFEST + MAP_PICTURE).hexdigest()[:10]   # the browser needs the same pictures
 log = logging.getLogger("coop")
 
 pictures = netcanvas.Pictures()
 tkweb.bridge = pictures                                 # the pictures the game makes end up there
 manifest = json.loads(MANIFEST)
+manifest["maps"][rules.MAP.index] = len(manifest["pictures"])       # coop.js adds it after the others too
+manifest["pictures"].append([0, 0, 0, rules.C.SCREEN_W // rules.C.SCALE, rules.C.SCREEN_H // rules.C.SCALE,
+                             rules.C.SCALE])
 web_main.WebAudio.index = manifest["audio"]
 assets = web_main.BakedAssets(manifest)
 BAKED = len(manifest["pictures"])
@@ -80,6 +84,7 @@ class Seat:
         self.known = set()              # made pictures this browser has
         self.fresh = True               # it needs the whole picture
         self.seq = 0
+        self.speed = None               # their frames a second and delay, for the other one to see
         self.left_at = time.monotonic()
 
     def say(self, text):
@@ -88,7 +93,7 @@ class Seat:
 
     def attach(self, socket):
         self.socket, self.queue = socket, asyncio.Queue()
-        self.known, self.fresh, self.seq = set(), True, 0
+        self.known, self.fresh, self.seq, self.speed = set(), True, 0, None
 
     def detach(self):
         self.socket = self.queue = None
@@ -96,9 +101,9 @@ class Seat:
 
 
 class Room:
-    def __init__(self, map_index, name, visitor):
+    def __init__(self, name, visitor):
         self.code = secrets.token_urlsafe(9)
-        self.map, self.visitor = map_index, visitor
+        self.visitor = visitor
         self.seats = [Seat(0, clean_name(name, 0))]
         self.game = None
         self.paused = None              # the name of whoever paused
@@ -108,7 +113,7 @@ class Room:
         self.made = self.active = time.monotonic()
 
     def start(self):
-        self.game = rules.CoopGame(self.map, [s.name for s in self.seats], assets)
+        self.game = rules.CoopGame([s.name for s in self.seats], assets)
         self.paused = self.held = None
         self.told = None
         for s in self.seats:
@@ -182,7 +187,7 @@ class Room:
     def status(self):
         """What the page shows around the game. Sent when it changes."""
         g = self.game
-        out = {"names": [s.name for s in self.seats], "map": self.map,
+        out = {"names": [s.name for s in self.seats],
                "here": [s.queue is not None for s in self.seats]}
         if g is None:
             return {**out, "state": "lobby"}
@@ -295,14 +300,11 @@ def visitor_of(socket):
 def take_seat(ask, visitor):
     """-> (room, seat), or a sentence that says why not."""
     if "new" in ask:
-        map_index = ask["new"]
-        if type(map_index) is not int or not 0 <= map_index < MAPS:
-            return "There is no such map."
         if len(rooms) >= MAX_ROOMS:
             return "All the co-op rooms are busy. Try again in a few minutes."
         if Counter(r.visitor for r in rooms.values())[visitor] >= ROOMS_EACH:
             return "You already have a room open. Close it, wait a minute and try again."
-        room = Room(map_index, ask.get("name", ""), visitor)
+        room = Room(ask.get("name", ""), visitor)
         rooms[room.code] = room
         log.info("room opened, %d open", len(rooms))
         return room, room.seats[0]
@@ -335,7 +337,9 @@ def hear(room, seat, data):
         if not all(type(n) is int for n in (seq, x, y)) or not all(type(e) is str for e in events):
             raise ValueError("not a control message")
         if seq < 0:                                     # only measuring the round trip
-            seat.say(json.dumps({"pong": seq}))
+            seat.speed = [max(0, min(999, x)), max(0, min(999, y))]
+            mate = next((s for s in room.seats if s is not seat and s.queue is not None), None)
+            seat.say(json.dumps({"pong": seq, "mate": mate and mate.speed}))
             return
         if game is None:
             return
@@ -347,8 +351,7 @@ def hear(room, seat, data):
         seat.seq = seq
     elif "go" in data and game and not game.over:
         room.carry_on()
-    elif "again" in data and game and game.over and data["again"] in range(MAPS):
-        room.map = int(data["again"])
+    elif "again" in data and game and game.over:
         room.active = time.monotonic()
         room.start()
 

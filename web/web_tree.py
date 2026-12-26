@@ -145,8 +145,8 @@ class TreeScene(Scene):
         Panel(self.canvas, tags, 762, 60, 250, 420)
         Text(self.canvas, tags, 887, 24, "UPGRADE TREES", C.UI_GOLD, 3, "n")
         self.info = [Text(self.canvas, tags, 887, y, "", WHITE, scale, "n")
-                     for y, scale in ((150, 2), (184, 2), (216, 2), (234, 2), (252, 2), (270, 2),
-                                      (330, 2), (366, 2), (390, 2))]
+                     for y, scale in ((150, 2), (184, 2), (204, 2), (224, 2), (244, 2), (330, 2),
+                                      (366, 2), (390, 2))]
         self.icon = self.image(887, 112, "", "center")
         for i, (line, color) in enumerate((("BRIGHT: YOURS", WHITE), ("DARK: LOCKED", DIM),
                                            ("POINT AT A PIECE", DIM), ("T OR ESC: BACK", DIM))):
@@ -171,15 +171,14 @@ class TreeScene(Scene):
         self.canvas.itemconfigure(self.icon, image=self.icon_picture)
         note, color = {"have": ("YOU HAVE THIS", GREEN), "next": ("CAN COME NEXT", C.UI_GOLD),
                        "open": ("STILL OPEN", WHITE), "locked": ("LOCKED", RED)}[self.state(ring, piece)]
-        about = wrap(node.about, 2, 210).split("\n") + [""] * 4
+        does = wrap(node.does, 2, 226).split("\n") + [""] * 4
         self.info[0].set(node.name, COLORS[TREES[piece * 4 // PARTS[ring]].key])
-        self.info[1].set(node.gives, GREEN)
         for i in range(4):
-            self.info[2 + i].set(about[i], WHITE)
-        self.info[6].set("SPECIAL ABILITY" if ring == 3 else "STEP %d" % (ring + 1), DIM)
-        self.info[7].set(note, color)
+            self.info[1 + i].set(does[i], WHITE)
+        self.info[5].set("SPECIAL ABILITY" if ring == 3 else "STEP %d" % (ring + 1), DIM)
+        self.info[6].set(note, color)
         other = rival(node)
-        self.info[8].set("ONLY ONE PER RUN" if ring == 3 else "OR " + other.name if other else "", DIM)
+        self.info[7].set("ONLY ONE PER RUN" if ring == 3 else "OR " + other.name if other else "", DIM)
 
     def update(self, dt):
         if self.input.hit("escape", "t"):

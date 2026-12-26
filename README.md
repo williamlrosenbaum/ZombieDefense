@@ -19,11 +19,12 @@ Python itself (Pyodide's core files) is in `docs/pyodide/`, so the page loads no
 other sites. The server must send `.mjs` files as JavaScript; nginx's default list leaves `.mjs` out.
 On phones and tablets with no mouse, the page asks visitors to play on a computer instead.
 
-## Two-player co-op (test)
+## Two-player co-op
 
 `docs/coop/` is the page and `coop/` is the server that runs the game for both players. One player
 opens a room and sends the other its private link. They share the coins, the level and four lives;
-each level sends the pair a random step down one of the upgrade trees. To try it on one computer:
+each level sends the pair a random step down one of the upgrade trees. Co-op has its own map, Frozen
+Pass (`coop/coop_map.py`), which the one-player game does not have. To try it on one computer:
 
 ```
 pip install -r coop/requirements.txt
@@ -32,7 +33,8 @@ python coop/server.py
 
 The page looks for the server at `coop/ws` on its own address, so a web server has to pass that on:
 the `nginx/` folder and `docker-compose.yml` of the homelab repo do. Add `?lag=80` to the page's
-address to feel 80 ms of extra delay. The line under the game shows the real one.
+address to feel 80 ms of extra delay. The corner of the game shows both players' frames a second and
+ping.
 
 ## Play the full desktop game
 
@@ -60,11 +62,12 @@ Python 3.8+ with Tk 8.6+. The first launch takes a little longer while it makes 
 | `web/web_manual.py` | The demo's own manual pages, tips and pause note |
 | `web/main.js`, `web/index.html` | The page: loading, keys and mouse, frame loop |
 | `coop/rules.py` | Co-op: two survivors in the one-player game's own code, and the shared rules |
+| `coop/coop_map.py` | Co-op: its own map, and how it looks |
 | `coop/netcanvas.py` | Co-op: works out what changed on screen, so browsers only get that |
 | `coop/server.py` | Co-op: rooms, joining, dropping out and coming back |
 | `web/coop/` | Co-op: the page. It moves your survivor right away and lets the server correct it |
 | `build.py` | Bakes the sprites into picture sheets, packs the sounds, adds Pyodide, and writes `docs/` |
 
-After changing anything in `game/` or `web/`, run `python build.py`. If only `web/coop/` changed,
-`python build.py coop` is enough. Co-op's tests: `python -m unittest discover coop`.
+After changing anything in `game/` or `web/`, run `python build.py`. If only `web/coop/` or
+`coop/coop_map.py` changed, `python build.py coop` is enough. Co-op's tests: `python -m unittest discover coop`.
 Add `?mute` to the address to test without sound, or `?perf` to see how long each frame takes.
