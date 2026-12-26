@@ -1,5 +1,6 @@
 """The wheel that shows every upgrade tree: you in the middle, and each step one ring further out.
-The steps taken are lit, what can come next is bright, and what is locked is dark. T opens it."""
+The steps taken are lit, what can come next is bright, and what is locked is dark. The pause menu opens
+it, and so does T."""
 import math
 
 from web_levels import COLORS, TREES, rival, tree_of

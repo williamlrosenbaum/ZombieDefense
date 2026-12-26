@@ -1,8 +1,8 @@
 """The demo's upgrade trees. At set amounts of XP the game holds still and the player picks one of
 three cards: the next step in two different trees, or something to use right away. Every tree can
 be climbed to its third step, but only one of them to its end, the special ability. Inside a tree,
-taking one of two steps locks the other. T shows all the trees (web_tree.py). Importing this file
-switches it on; the desktop game has none.
+taking one of two steps locks the other. The pause menu shows all the trees (web_tree.py), and so
+does T. Importing this file switches it on; the desktop game has none.
 
 To change what a step gives: its words are in TREES, and has("its key") is checked where it works."""
 import math
@@ -12,7 +12,7 @@ from zombie_defense import config as C
 from zombie_defense.content import art_items as AI
 from zombie_defense.engine.pixels import PixelBuffer
 from zombie_defense.engine.scene import Scene
-from zombie_defense.engine.ui import Panel, Text, dim_image, select_frame, wrap
+from zombie_defense.engine.ui import Menu, MenuItem, Panel, Text, dim_image, select_frame, wrap
 from zombie_defense.game import world as world_module
 from zombie_defense.game.defenses import DefenseSpot, ShotgunTrap, Turret
 from zombie_defense.game.hud import DIM, WHITE, Gauge
@@ -21,7 +21,7 @@ from zombie_defense.game.projectiles import Bullet
 from zombie_defense.game.weapons import WEAPON_CLASSES, Knife
 from zombie_defense.game.world import World
 from zombie_defense.game.zombies import Zombie
-from zombie_defense.scenes import gameplay
+from zombie_defense.scenes import gameplay, pause
 
 CHOICES = [1000, 5000, 12000, 20000, 30000]     # the XP for each choice ...
 CHOICE_STEP = 10000                             # ... and after those, one every this many
@@ -599,7 +599,6 @@ class ChoiceScene(Scene):
         for i, card in enumerate(self.offer):
             self.draw_card(self.xs[i], i, card)
         self.frame = self.image(0, 0, select_frame(self.W + 12, self.H + 12))
-        Text(self.canvas, tags, cx, self.Y + self.H + 26, "T: SEE ALL THE TREES", DIM, 2, "n")
         self.index = 0
         self.point(0)
 
@@ -641,9 +640,6 @@ class ChoiceScene(Scene):
             self.point((self.index - 1) % n)
         if inp.hit("right", "d"):
             self.point((self.index + 1) % n)
-        if inp.hit("t"):
-            self.app.push(TreeScene(self.app, self.upgrades))
-            return
         if self.time < self.LOCK:
             return
         for i in range(n):
@@ -673,6 +669,14 @@ class TreeGameplayScene(gameplay.GameplayScene):
         super().update(dt)
 
 
+def pause_menu(scene, x, y, items, **kwargs):
+    """The game's own pause menu, with the trees in it."""
+    upgrades = scene.game.world.player.upgrades
+    trees = MenuItem("UPGRADE TREES", lambda: scene.app.push(TreeScene(scene.app, upgrades)))
+    return Menu(scene, x, y, items[:1] + [trees] + items[1:], **{**kwargs, "spacing": 42})
+
+
+pause.Menu = pause_menu
 gameplay.HUD = TreeHUD
 gameplay.GameplayScene = TreeGameplayScene
 
