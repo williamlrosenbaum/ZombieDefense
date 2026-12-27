@@ -28,12 +28,14 @@ class Theme:
 
 
 class WaveDirector(ArcadeDirector):
-    SIZE_FIRST = 30             # zombies in the first wave ...
+    SIZE_FIRST = 34             # zombies in the first wave ...
     SIZE_STEP = 10              # ... how many more in each one after it ...
-    SIZE_MAX = 140              # ... and the most there can be
+    SIZE_MAX = 110              # ... and the most there can be
     LEVELS_PER_WAVE = 2
     EASY = 0.25                 # this much of each wave is walkers only
-    GAP_MIN = 0.55              # base seconds between spawns, at the very fastest
+    GAP = (2.1, 0.09)           # base seconds between spawns, and how much faster per level ...
+    GAP_TOUGH = (2.4, 0.12)     # the same on maps where every zombie has extra health: a gentler start
+    GAP_MIN = 0.9               # ... down to this
     GAP_RAMP = (1.25, 0.75)     # spawn-gap multiplier at the start / end of a wave
     BOSS_EVERY = 3              # waves
     BOSS_AT = 0.75              # how far into the wave the boss comes
@@ -48,16 +50,16 @@ class WaveDirector(ArcadeDirector):
     # only so many zombies with a lot of health at once, or they pile up faster than anyone can
     # shoot them. While the map is full of them, runners and walkers come instead
     HEAVY = ("alpha", "bloater", "beefy", "riot")
-    HEAVY_MAX = (6, 10)         # alive at once: before the endgame, at most (one more every 2 ranks)
+    HEAVY_MAX = (4, 8)          # alive at once: before the endgame, at most (one more every 2 ranks)
     FILL_RUNNERS = 0.15         # this share of the stand-ins are runners, the rest are walkers ...
     FILL_ARMOR = 0.5            # ... and at least this share of those walkers wear armor
     # the endgame, from the first wave after every type is out. `rank` counts its waves: 1, 2, 3 ...
     ENDGAME = 6
     BOSS_EVERY_LATE = 2
-    HEALTH = 1.20               # health multiplies by this every rank, bosses included
-    ALPHAS = (0.05, 0.2)        # share of zombies that are alphas: per rank, at most
-    SPEED = (0.02, 0.2)         # how much faster every zombie is: per rank, at most
-    DAMAGE = (0.1, 1.5)         # how much harder they hit you and the camp: per rank, at most
+    HEALTH = 1.05               # health multiplies by this every rank, bosses included
+    ALPHAS = (0.02, 0.12)       # share of zombies that are alphas: per rank, at most
+    SPEED = (0.015, 0.12)       # how much faster every zombie is: per rank, at most
+    DAMAGE = (0.06, 0.8)        # how much harder they hit you and the camp: per rank, at most
     # runners are the hardest to hit, so the demo goes easy with them: they come later and less
     # often than in the desktop game, are a bit slower and never speed up
     RUNNER = "fast"
@@ -194,7 +196,8 @@ class WaveDirector(ArcadeDirector):
 
     def spawn_group(self):
         lvl, tunnel = self.level, self.world.tunnel
-        self.spawn_timer = (max(self.GAP_MIN, 2.4 - 0.12 * lvl) * self.gap_mult()
+        first, faster = self.GAP_TOUGH if self.world.mapdef.hp_mult > 1 else self.GAP
+        self.spawn_timer = (max(self.GAP_MIN, first - faster * lvl) * self.gap_mult()
                             * random.uniform(0.6, 1.4))
         kind, route = self.pick_kind(), self.next_route()
         armor_chance = self.composer.armor_chance_at(lvl) + self.theme.armor

@@ -19,7 +19,7 @@ from zombie_defense.engine.audio import AudioEngine, _SilentBackend
 from zombie_defense.engine.font import FONT
 from zombie_defense.engine.input import Input
 from zombie_defense.engine.scene import Scene
-from zombie_defense.engine.ui import Text
+from zombie_defense.engine.ui import Panel, Text
 from zombie_defense.game import world as world_module
 from zombie_defense.game.entity import SpriteItem
 from zombie_defense.game.hud import RED, WHITE
@@ -29,6 +29,7 @@ from zombie_defense.scenes.shop import ShopOverlay
 from netcanvas import NetCanvas
 
 LIVES = 4                       # shared
+LEVEL_TIME = 5.0                # seconds that a new upgrade stays on screen
 # more zombies than for one player, while both are there
 SPAWN_GAP = 0.65                # time between them
 COLORS = [("#5a9cf0", (120, 180, 255)), ("#ff9a30", (255, 180, 90))]    # each survivor's ring, name
@@ -38,9 +39,10 @@ web_lives.LIVES = LIVES         # the row of hearts
 
 
 class CoopDirector(web_waves.WaveDirector):
-    SIZE_FIRST, SIZE_STEP, SIZE_MAX = 45, 15, 210
+    SIZE_FIRST, SIZE_STEP, SIZE_MAX = 62, 14, 150
+    GAP = (1.65, 0.055)
     NEXT_MAX = 22
-    HEAVY_MAX = (9, 15)
+    HEAVY_MAX = (6, 11)
     CROWD_START = 32
 
     def gap_mult(self):
@@ -348,27 +350,49 @@ class CoopHUD(gameplay.HUD):
         super().__init__(scene, world)
         for i, item in enumerate(self.life_icons):      # room for a fourth heart
             self.canvas.coords(item, 74 + i * 17, 57)
-        self.level_does = Text(self.canvas, scene.tags("hud"), C.SCREEN_W // 2, C.SCREEN_H // 2 - 18, "",
-                               WHITE, 2, "center")
+        self.levels = []                                # (level, card) to show, one after the other
+        self.level_t = 0.0                              # seconds left for the first of them
+        self.level_parts = []                           # kept, or they would vanish from the screen
 
     def show_level(self, level, card):
-        """What the pair just got."""
-        self.show_banner("LEVEL %d" % level, card.name, WHITE, 3.5)
-        tree = None if isinstance(card, web_levels.Supply) else web_levels.tree_of(card)
-        self.banner.set("LEVEL %d" % level, C.UI_GOLD)
-        self.banner_sub.set(card.name, web_levels.COLORS[tree.key] if tree else WHITE)
-        self.banner_sub.move_to(C.SCREEN_W // 2, C.SCREEN_H // 2 - 44)
-        self.level_does.set(card.does, WHITE)
+        """What the pair just got. It has a place of its own at the top, so that no banner (a boss,
+        somebody down) can take it away before it was read."""
+        self.levels.append((level, card))
+        if len(self.levels) == 1:
+            self.next_level()
 
-    def show_banner(self, *args, **kwargs):
-        super().show_banner(*args, **kwargs)
-        self.banner_sub.move_to(C.SCREEN_W // 2, C.SCREEN_H // 2 - 30)
-        self.level_does.set("")
+    def next_level(self):
+        self.level_t = LEVEL_TIME
+        self.draw_level()
+
+    def draw_level(self):
+        """New items every time, because the newest are on top: the shop must not hide it."""
+        c, tag = self.canvas, self.scene.tag + "_level"
+        c.delete(tag)
+        self.level_parts = []
+        if not self.levels:
+            return
+        level, card = self.levels[0]
+        tree = None if isinstance(card, web_levels.Supply) else web_levels.tree_of(card)
+        w = max(320, FONT.measure(card.does, 2)[0] + 124)
+        x, y, tags = (C.SCREEN_W - w) // 2, 64, (self.scene.tag, tag)
+        icon = card.icon().to_photo(3)
+        self.level_parts = [Panel(c, tags, x, y, w, 96), icon]
+        c.create_image(x + 50, y + 48, anchor="center", image=icon, tags=tags)
+        mid = x + 90 + (w - 110) // 2
+        for dy, text, color, scale in (
+                (12, "LEVEL %d" % level, C.UI_GOLD, 2),
+                (34, card.name, web_levels.COLORS[tree.key] if tree else WHITE, 3),
+                (66, card.does, WHITE, 2)):
+            self.level_parts.append(Text(c, tags, mid, y + dy, text, color, scale, "n"))
 
     def update(self, dt):
         super().update(dt)
-        if self.banner_t <= 0:
-            self.level_does.set("")
+        if self.levels:
+            self.level_t -= dt
+            if self.level_t <= 0:
+                self.levels.pop(0)
+                self.next_level()
 
 
 class Screen(Scene):
@@ -389,6 +413,7 @@ class Screen(Scene):
             p.controls_locked = False
         elif p.alive_player and self.world.camp.contains(p):
             self.shop = ShopOverlay(self)
+            self.hud.draw_level()
             p.controls_locked = True
 
     def update(self, dt, ending):

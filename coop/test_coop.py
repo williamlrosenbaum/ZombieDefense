@@ -130,6 +130,33 @@ class Shared(unittest.TestCase):
         play(game, 0.2)
         self.assertTrue(bob.alive_player)
 
+    def test_nothing_hides_what_a_level_gave(self):
+        """Not a boss or somebody down right after it, not the shop, not the next level."""
+        game, w, bob, _sue = new_game()
+        bob.x, bob.y = w.camp.x, w.camp.y + 40
+        names = lambda: [[p.text for p in s.hud.level_parts if hasattr(p, "text")] for s in game.screens]
+        w.stats["xp"] = 1000
+        w.events.append(("boss", "boss"))
+        play(game, 0.1)
+        self.assertEqual(game.screens[0].hud.banner.text, "ABOMINATION")
+        first = game.taken[0]
+        for shown in names():
+            self.assertEqual(shown[:2], ["LEVEL 2", first])
+        w.stats["xp"] = 5000                            # the next one waits for its turn
+        game.inputs[0].receive(["+b", "-b"])
+        play(game, 0.1)
+        self.assertTrue(game.screens[0].shop)
+        self.assertEqual(len(game.taken), 2)
+        on_top = max(game.screens[0].net.items)         # items are drawn in the order they were made
+        self.assertIn(game.screens[0].tag + "_level", game.screens[0].net.items[on_top].tags)
+        play(game, rules.LEVEL_TIME - 0.4)
+        self.assertEqual(names()[0][:2], ["LEVEL 2", first])
+        play(game, 0.4)
+        for shown in names():
+            self.assertEqual(shown[:2], ["LEVEL 3", game.taken[1]])
+        play(game, rules.LEVEL_TIME)
+        self.assertEqual(names(), [[], []])
+
     def test_shared_upgrades_count_once(self):
         game, w, bob, sue = new_game()
         for p in (bob, sue):
