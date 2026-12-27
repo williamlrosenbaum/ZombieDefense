@@ -16,6 +16,7 @@ import rules                                                    # noqa: E402
 import web_levels                                               # noqa: E402
 from tkweb import CREATE, DELETE, LOWER                          # noqa: E402
 from zombie_defense.content.maps import MAPS                    # noqa: E402
+from zombie_defense.game.projectiles import Bullet               # noqa: E402
 from zombie_defense.game.pickups import LootBoxPickup           # noqa: E402
 from zombie_defense.game.weapons import MAIN_WEAPONS             # noqa: E402
 
@@ -77,12 +78,57 @@ class Shared(unittest.TestCase):
 
     def test_both_get_every_upgrade_and_one_tree_can_be_finished(self):
         game, w, bob, sue = new_game()
-        for _ in range(16):
+        for _ in range(20):
             game.level_up()
         self.assertEqual(bob.upgrades.keys, sue.upgrades.keys)
-        self.assertEqual(bob.upgrades.picks, 16)
-        self.assertEqual(len(bob.upgrades.keys), 13)            # three steps in each tree, one ending
+        self.assertEqual(bob.upgrades.picks, 20)
+        self.assertEqual(len(bob.upgrades.keys), 17)            # four steps in each tree, one ending
         self.assertEqual(sum(len(p) == web_levels.END for p in bob.upgrades.paths.values()), 1)
+
+    def test_what_the_fourth_steps_do(self):
+        game, w, bob, sue = new_game()
+        bob.give_weapon("smg")
+        cls, spot = type(bob.main), w.spots[0]
+        spot.upgrade(silent=True)
+        spot.hp = 1.0
+        before = w.work_time(spot), spot.max_hp, bob.knife.damage, bob.pace
+        for branch in (b for t in web_levels.TREES for b in t.kids):
+            for p in (bob, sue):
+                p.upgrades.take(branch.extra)
+        self.assertAlmostEqual(bob.main.spread, cls.spread * 0.6)
+        self.assertAlmostEqual(w.work_time(spot), before[0] / 1.5)
+        self.assertEqual(spot.max_hp, before[1] * 2)
+        self.assertEqual(spot.hp, 2.0)             # as damaged as before
+        self.assertAlmostEqual(bob.knife.damage, before[2] * 1.25)
+        bob.wear_vest()
+        self.assertEqual(bob.armor, 75)
+
+        boss = w.spawn_zombie("boss", w.map.routes[0], dist=200)
+        for owner, damage in (("player", 12.5), ("turret", 10)):
+            hp = boss.hp
+            bullet = Bullet(w, boss.x, boss.y, 0, 10, 900, 300, owner=owner)
+            with mock.patch.object(boss.crit, "hit_by", return_value=False):
+                boss.hit_by_bullet(bullet)
+            self.assertAlmostEqual(hp - boss.hp, damage)
+            self.assertEqual(bullet.damage, 10)
+        boss.remove()
+
+        z = w.spawn_zombie("basic", w.map.routes[0], dist=200)
+        z.hp = 1
+        with w.focus(bob):
+            w.melee(z.x, z.y, 0, 50, 3, 55)
+        self.assertAlmostEqual(bob.pace, before[3] * 1.2)
+        self.assertEqual(sue.pace, before[3])
+        play(game, 2.1)
+        self.assertEqual(bob.pace, before[3])
+
+        with w.focus(bob):
+            bob.armor = 0
+            bob.hurt(500)
+        play(game, 2.4)
+        self.assertFalse(bob.alive_player)
+        play(game, 0.2)
+        self.assertTrue(bob.alive_player)
 
     def test_shared_upgrades_count_once(self):
         game, w, bob, sue = new_game()

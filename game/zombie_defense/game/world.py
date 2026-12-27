@@ -261,6 +261,10 @@ class World:
         """What holding E on this pad costs: a repair if it is damaged, else the next phase."""
         return REPAIR_COST if spot.damaged else spot.next_phase().cost
 
+    def work_time(self, spot):
+        """How many seconds of holding E that takes."""
+        return REPAIR_TIME if spot.damaged else spot.build_time()
+
     def nearest_spot(self):
         p = self.player
         best, best_d = None, None
@@ -304,12 +308,10 @@ class World:
             afford = self.coins >= cost
             if repair:
                 verb = "REPAIR" if spot.broken else "REPAIR DAMAGED"
-                text, label, need = "HOLD E: %s %s   $%d" % (verb, spot.defense.name, cost), \
-                    "REPAIR", REPAIR_TIME
+                text, label = "HOLD E: %s %s   $%d" % (verb, spot.defense.name, cost), "REPAIR"
             else:
                 verb = "BUILD" if spot.level == 0 else "UPGRADE TO"
-                text, label, need = "HOLD E: %s %s   $%d" % (verb, phase.name, cost), \
-                    phase.name, spot.build_time()
+                text, label = "HOLD E: %s %s   $%d" % (verb, phase.name, cost), phase.name
             self.prompt = (text, (255, 220, 90) if afford else (240, 80, 70))
             if inp.held("e") and afford and not self.build_lock:
                 if self.build_target is not spot:
@@ -319,7 +321,7 @@ class World:
                 if self.build_tick <= 0:
                     self.build_tick = 0.22
                     self.audio.sfx("build_tick")
-                frac = self.build_progress / need
+                frac = self.build_progress / self.work_time(spot)
                 self.progress = (frac, label)
                 if frac >= 1.0:
                     self.coins -= cost

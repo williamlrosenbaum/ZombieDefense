@@ -147,6 +147,11 @@ class Player(Entity):
         self.world.events.append(("player_respawn", None))
 
     # ------------------------------------------------------------ update
+    @property
+    def pace(self):
+        """How fast you walk right now."""
+        return self.speed * self.weapon.move_mult       # the LMG slows you down
+
     def update(self, dt):
         inp = self.world.input
         self.hurt_flash = max(0.0, self.hurt_flash - dt)
@@ -173,9 +178,8 @@ class Player(Entity):
         self.moving = bool(dx or dy)
         if self.moving:
             n = math.hypot(dx, dy)
-            speed = self.speed * self.weapon.move_mult      # the LMG slows you down
-            self.x += dx / n * speed * dt
-            self.y += dy / n * speed * dt
+            self.x += dx / n * self.pace * dt
+            self.y += dy / n * self.pace * dt
             self.x, self.y = self.world.map.resolve_circle(self.x, self.y, self.radius)
             self.step_t += dt
 

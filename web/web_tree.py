@@ -13,8 +13,9 @@ from zombie_defense.engine.ui import Panel, Text, wrap
 from zombie_defense.game.hud import DIM, GREEN, RED, WHITE
 
 CX, CY = 376, 384                       # the middle of the wheel on screen
-RINGS = [56, 138, 220, 298, 366]        # radii: the middle, then the outside of each step's ring
-PARTS = [4, 8, 16, 8]                   # how many pieces each ring is cut into
+RINGS = [50, 118, 186, 252, 310, 368]   # radii: the middle, then the outside of each step's ring
+PARTS = [4, 8, 16, 8, 8]                # how many pieces each ring is cut into
+LAST = len(PARTS) - 1                   # the ring of the special abilities
 EDGE = (44, 46, 54)
 CORE = (120, 124, 134)
 
@@ -22,7 +23,8 @@ CORE = (120, 124, 134)
 def pieces():
     """[ring][piece] -> node, clockwise from the top."""
     branches = [b for tree in TREES for b in tree.kids]
-    return [TREES, branches, [n for b in branches for n in b.kids], [b.ability for b in branches]]
+    return [TREES, branches, [n for b in branches for n in b.kids], [b.extra for b in branches],
+            [b.ability for b in branches]]
 
 
 def piece_at(dx, dy):
@@ -30,7 +32,7 @@ def piece_at(dx, dy):
     r = math.hypot(dx, dy)
     if not RINGS[0] < r < RINGS[-1]:
         return None
-    ring = next(i for i in range(4) if r < RINGS[i + 1])
+    ring = next(i for i in range(len(PARTS)) if r < RINGS[i + 1])
     turn = math.atan2(dx, -dy) % math.tau / math.tau
     return ring, int(turn * PARTS[ring]) % PARTS[ring]
 
@@ -116,7 +118,7 @@ class TreeScene(Scene):
         if node in ups.next_steps(tree):
             return "next"
         path = ups.paths[tree.key]
-        if ring < len(path) or ring == 3 and ups.finished or len(path) > 1 and branch is not path[1]:
+        if ring < len(path) or ring == LAST and ups.finished or len(path) > 1 and branch is not path[1]:
             return "locked"
         return "open"
 
@@ -155,7 +157,7 @@ class TreeScene(Scene):
         self.shown = None
         tree = self.upgrades.main_tree
         start = self.upgrades.paths[tree.key][-1] if tree else TREES[0]
-        self.show_piece(next((ring, i) for ring in range(4) for i, node in enumerate(self.nodes[ring])
+        self.show_piece(next((ring, i) for ring in range(len(PARTS)) for i, node in enumerate(self.nodes[ring])
                              if node is start))
 
     def add(self, x, y, buf):
@@ -176,10 +178,10 @@ class TreeScene(Scene):
         self.info[0].set(node.name, COLORS[TREES[piece * 4 // PARTS[ring]].key])
         for i in range(4):
             self.info[1 + i].set(does[i], WHITE)
-        self.info[5].set("SPECIAL ABILITY" if ring == 3 else "STEP %d" % (ring + 1), DIM)
+        self.info[5].set("SPECIAL ABILITY" if ring == LAST else "STEP %d" % (ring + 1), DIM)
         self.info[6].set(note, color)
         other = rival(node)
-        self.info[7].set("ONLY ONE PER RUN" if ring == 3 else "OR " + other.name if other else "", DIM)
+        self.info[7].set("ONLY ONE PER RUN" if ring == LAST else "OR " + other.name if other else "", DIM)
 
     def update(self, dt):
         if self.input.hit("escape", "t"):

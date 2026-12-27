@@ -1,6 +1,6 @@
 """The demo's upgrade trees. At set amounts of XP the game holds still and the player picks one of
 three cards: the next step in two different trees, or something to use right away. Every tree can
-be climbed to its third step, but only one of them to its end, the special ability. Inside a tree,
+be climbed to its fourth step, but only one of them to its end, the special ability. Inside a tree,
 taking one of two steps locks the other. The pause menu shows all the trees (web_tree.py), and so
 does T. Importing this file switches it on; the desktop game has none.
 
@@ -20,12 +20,12 @@ from zombie_defense.game.pickups import BandagePickup, CoinPickup, GrenadePickup
 from zombie_defense.game.projectiles import Bullet
 from zombie_defense.game.weapons import WEAPON_CLASSES, Knife
 from zombie_defense.game.world import World
-from zombie_defense.game.zombies import Zombie
+from zombie_defense.game.zombies import BossZombie, Zombie
 from zombie_defense.scenes import gameplay, pause
 
 CHOICES = [1000, 5000, 12000, 20000, 30000]     # the XP for each choice ...
 CHOICE_STEP = 10000                             # ... and after those, one every this many
-END = 4                                         # steps in a tree; the last is the special ability
+END = 5                                         # steps in a tree; the last is the special ability
 
 LUCKY = 0.15                    # chance of double damage
 SPIKES, SPIKES_REACH = 40, 45   # damage to a zombie that hits your armor, if it is this close
@@ -36,6 +36,14 @@ SHOCK_RADIUS, SHOCK_DAMAGE, SHOCK_SLOW = 70, 8, 0.75    # damage a second, and s
 REGROW, REGROW_WAIT = 5, 4.0    # armor a second, after this many seconds without a hit
 SECOND_WIND = 180.0             # seconds before it works again
 MEND_SPOT, MEND_CAMP = 4, 1     # health a second
+STEADY = 0.6                    # how wide guns spray, next to normal
+HUNTER = 1.25                   # gun damage to bosses
+QUICK_BUILD = 1.5               # how fast you build and repair
+REINFORCED = 2.0                # trap and turret health, next to normal (the Fortifier alone is 1.5)
+PADDED_VEST = 75                # armor from a vest
+RECOVERY = 2.5                  # seconds until you are back up
+RUSH, RUSH_TIME = 1.2, 2.0      # how fast you move after a knife kill, and for how long
+KEEN = 1.25                     # knife damage
 COIN_CARD, CAMP_CARD = 400, 250 # what the cards you use right away give
 
 
@@ -112,11 +120,11 @@ class Node:
 
 
 class Branch(Node):
-    """`ability` comes after either of its two upgrades."""
+    """`extra` comes after either of its two upgrades, and then the special `ability`."""
 
-    def __init__(self, key, name, does, icon, ability, *kids):
+    def __init__(self, key, name, does, icon, ability, extra, *kids):
         super().__init__(key, name, does, icon, *kids)
-        self.ability = ability
+        self.ability, self.extra = ability, extra
 
 
 def _gun(key):
@@ -127,45 +135,53 @@ TREES = [
     Node("gunner", "GUNNER", "+15% GUN DAMAGE", _gun("rifle"),
          Branch("rapid", "RAPID FIRE", "YOUR GUNS FIRE 15% FASTER", _gun("lmg"),
                 Node("storm", "BULLET STORM", "YOUR GUNS NEVER NEED TO RELOAD", _gun("smg")),
+                Node("steady", "STEADY AIM", "YOUR GUNS SPRAY 40% LESS", lambda: AI.crit_spot(0)),
                 Node("drum", "DRUM MAG", "+40% BULLETS IN EVERY MAGAZINE", _magazine),
                 Node("hands", "QUICK HANDS", "RELOAD 35% FASTER", _arrows)),
          Branch("marksman", "MARKSMAN", "BULLETS GO THROUGH 1 MORE ZOMBIE", _gun("sniper"),
                 Node("blast", "BLAST ROUNDS", "EVERY 4TH BULLET EXPLODES", lambda: AI.grenade()),
+                Node("hunter", "BOSS HUNTER", "+25% GUN DAMAGE TO BOSSES", AI.skull_icon),
                 Node("lucky", "LUCKY SHOT", "15% CHANCE OF DOUBLE DAMAGE", lambda: AI.crit_spot(0)),
                 Node("barrel", "LONG BARREL", "+30% GUN RANGE", AI.bullet_icon))),
     Node("engineer", "ENGINEER", "+20% TRAP AND TURRET DAMAGE", _turret,
          Branch("expert", "TURRET EXPERT", "TURRETS FIRE 25% FASTER", lambda: AI.turret_head(4),
                 Node("overdrive", "OVERDRIVE", "TRAPS AND TURRETS NEVER RELOAD", _bolt),
+                Node("builder", "QUICK BUILD", "YOU BUILD AND REPAIR 50% FASTER", _wrench),
                 Node("eagle", "EAGLE EYE", "+25% TURRET RANGE", lambda: AI.crit_spot(0)),
                 Node("shells", "HOT SHELLS", "TURRETS SHOOT THROUGH 1 MORE ZOMBIE", AI.bullet_icon)),
          Branch("fortifier", "FORTIFIER", "+50% TRAP AND TURRET HEALTH", lambda: AI.turret_base(5),
                 Node("shock", "SHOCK FIELD", "TRAPS AND TURRETS ZAP AND SLOW ZOMBIES", _bolt),
+                Node("reinforced", "REINFORCED", "TRAP AND TURRET HEALTH GOES UP TO +100%", _shield),
                 Node("scrapper", "SCRAPPER", "+20% COINS, PULLED IN FROM FURTHER", lambda: AI.coin(0)),
                 Node("mend", "SELF-REPAIR", "DAMAGED TRAPS AND TURRETS FIX THEMSELVES", _wrench))),
     Node("survivor", "SURVIVOR", "+25 MAX HEALTH", AI.heart,
          Branch("juggernaut", "JUGGERNAUT", "+50 MAX ARMOR, AND 50 NOW", AI.vest,
                 Node("living", "LIVING ARMOR", "ARMOR GROWS BACK WHEN NOTHING HITS YOU", _shield),
+                Node("padded", "PADDED VESTS", "A VEST GIVES %d ARMOR INSTEAD OF 50" % PADDED_VEST, AI.vest),
                 Node("spikes", "SPIKED ARMOR", "HURTS ZOMBIES THAT HIT YOUR ARMOR", AI.vest),
                 Node("plates", "HARD PLATES", "20% LESS DAMAGE WHILE YOU WEAR ARMOR", _shield)),
          Branch("medic", "MEDIC", "+1 MEDKIT, AND BETTER BANDAGES", AI.medkit,
                 Node("wind", "SECOND WIND", "GET BACK UP ONCE EVERY 3 MINUTES", _plus_heart),
+                Node("recovery", "QUICK RECOVERY", "RESPAWN IN HALF THE TIME", AI.heart),
                 Node("feet", "FAST FEET", "MOVE 10% FASTER", _boot),
                 Node("doctor", "CAMP DOCTOR", "THE CAMP SLOWLY HEALS", AI.tent_icon))),
     Node("brawler", "BRAWLER", "DOUBLE KNIFE DAMAGE", _gun("knife"),
          Branch("berserker", "BERSERKER", "SWING THE KNIFE 40% FASTER", _arrows,
                 Node("whirl", "WHIRLWIND", "THE KNIFE HITS ALL AROUND YOU", _swirl),
+                Node("rush", "ADRENALINE", "+20% SPEED FOR 2 SECS AFTER A KNIFE KILL", _arrows),
                 Node("blade", "LONG BLADE", "+35% KNIFE REACH", _gun("knife")),
                 Node("sprint", "SPRINTER", "MOVE 12% FASTER", _boot)),
          Branch("thirst", "BLOODTHIRST", "+%d HEALTH FOR EVERY KNIFE KILL" % DRAIN, AI.heart,
                 Node("execute", "EXECUTIONER", "THE KNIFE FINISHES ZOMBIES UNDER HALF HEALTH",
                      AI.skull_icon),
+                Node("keen", "KEEN EDGE", "+25% KNIFE DAMAGE", _gun("knife")),
                 Node("skin", "THICK SKIN", "+30 MAX HEALTH", _plus_heart),
                 Node("knockout", "KNOCKOUT", "THE KNIFE SENDS ZOMBIES FLYING", _swirl))),
 ]
 
 
 def steps_of(tree):
-    return [tree] + [n for b in tree.kids for n in (b, *b.kids, b.ability)]
+    return [tree] + [n for b in tree.kids for n in (b, *b.kids, b.extra, b.ability)]
 
 
 def tree_of(node):
@@ -252,6 +268,7 @@ class Upgrades:
         self.shots = 0
         self.calm = 0.0                         # seconds since something last hurt you
         self.wind_left = 0.0
+        self.rush_left = 0.0                    # seconds of moving faster
         self.shock_t = 0.0
 
     def has(self, key):
@@ -283,8 +300,10 @@ class Upgrades:
         path = self.paths[tree.key]
         if not path:
             return [tree]
-        if len(path) < END - 1:
+        if len(path) < END - 2:
             return path[-1].kids
+        if len(path) == END - 2:
+            return [path[1].extra]
         return [path[1].ability] if len(path) == END - 1 and not self.finished else []
 
     def offer(self):
@@ -328,8 +347,12 @@ class Upgrades:
             p.medkits += 1
         elif key == "whirl":
             p.knife.arc = math.pi
+        elif key == "padded":
+            p.vest_armor = PADDED_VEST
+        elif key == "recovery":
+            p.respawn_time = RECOVERY
         p.speed = type(p).speed * (1.1 if has("feet") else 1) * (1.12 if has("sprint") else 1)
-        p.knife.damage = Knife.damage * (2 if has("brawler") else 1)
+        p.knife.damage = Knife.damage * (2 if has("brawler") else 1) * (KEEN if has("keen") else 1)
         p.knife.cooldown_time = Knife.cooldown_time / (1.4 if has("berserker") else 1)
         p.knife.reach = Knife.reach * (1.35 if has("blade") else 1)
         for gun in [p.pistol] + p.mains():
@@ -349,11 +372,13 @@ class Upgrades:
         gun.reload_time = cls.reload_time * (0.65 if has("hands") else 1)
         gun.pierce = cls.pierce + has("marksman")
         gun.range = cls.range * (1.3 if has("barrel") else 1)
+        gun.spread = cls.spread * (STEADY if has("steady") else 1)
+        gun.moving_spread = cls.moving_spread * (STEADY if has("steady") else 1)
 
     def tune_defense(self, defense):
         cls, has = type(defense), self.has
         defense.damage = cls.damage * (1.2 if has("engineer") else 1)
-        defense.max_hp = cls.max_hp * (1.5 if has("fortifier") else 1)
+        defense.max_hp = cls.max_hp * (REINFORCED if has("reinforced") else 1.5 if has("fortifier") else 1)
         if isinstance(defense, Turret):
             defense.fire_delay = cls.fire_delay / (1.25 if has("expert") else 1)
             defense.reach = cls.reach * (1.25 if has("eagle") else 1)
@@ -412,8 +437,13 @@ class TreePlayer(world_module.Player):
         super().__init__(world, x, y)
         self.upgrades = Upgrades(self)
 
+    @property
+    def pace(self):
+        return super().pace * (RUSH if self.upgrades.rush_left > 0 else 1)
+
     def update(self, dt):
         super().update(dt)
+        self.upgrades.rush_left = max(0.0, self.upgrades.rush_left - dt)
         self.upgrades.update(dt)
 
     def give_weapon(self, key, state=None):
@@ -452,6 +482,7 @@ _upgrade, _render_spot, _bandage = DefenseSpot.upgrade, DefenseSpot.render, Band
 _reach, _coins, _spawn_bullet = CoinPickup.magnet_radius, World.add_coins, World.spawn_bullet
 _melee, _swing, _damage = World.melee, Knife.swing, Zombie.take_damage
 _fly, _fire = Bullet.update, Turret.fire
+_work_time, _hit_boss = World.work_time, BossZombie.hit_by_bullet
 
 
 def upgrade(self, silent=False):
@@ -520,7 +551,24 @@ def melee(self, *args):
     p, kills = self.player, self.stats["kills"] - before
     if kills and p.upgrades.has("thirst") and p.alive_player:
         p.hp = min(p.max_hp, p.hp + DRAIN * kills)
+    if kills and p.upgrades.has("rush"):
+        p.upgrades.rush_left = RUSH_TIME
     return hit
+
+
+def work_time(self, spot):
+    return _work_time(self, spot) / (QUICK_BUILD if self.player.upgrades.has("builder") else 1)
+
+
+def hit_boss(self, bullet):
+    """Only for the boss: a bullet that goes on through it is back to its own damage."""
+    if bullet.owner != "player" or not self.world.player.upgrades.has("hunter"):
+        return _hit_boss(self, bullet)
+    damage = bullet.damage
+    bullet.damage = damage * HUNTER
+    blocked = _hit_boss(self, bullet)
+    bullet.damage = damage
+    return blocked
 
 
 def swing(self, shooter):
@@ -548,6 +596,7 @@ DefenseSpot.upgrade, DefenseSpot.render, BandagePickup.collect = upgrade, render
 CoinPickup.magnet_radius = property(coin_reach)
 World.add_coins, World.spawn_bullet, World.melee = add_coins, spawn_bullet, melee
 World.xp_milestone = lambda self, mark: None        # the cards replace the loot box every 2500 XP
+World.work_time, BossZombie.hit_by_bullet = work_time, hit_boss
 Bullet.blast, Bullet.update, Turret.fire = False, fly, fire
 Knife.swing, Zombie.take_damage = swing, take_damage
 
@@ -616,7 +665,7 @@ class ChoiceScene(Scene):
         if tree:
             step = len(self.upgrades.paths[tree.key])
             for n in range(END):
-                self.rect(mid - 31 + n * 18, y + 192, 8, 8,
+                self.rect(mid - END * 9 + 5 + n * 18, y + 192, 8, 8,
                           "#%02x%02x%02x" % COLORS[tree.key] if n <= step else "#3a3f50")
 
     def exit(self):

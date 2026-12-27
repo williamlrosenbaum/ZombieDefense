@@ -530,7 +530,7 @@ class CoopGame(Scene):
         p = self.world.players[index]
         w = self.world
         frozen = p.controls_locked or not p.alive_player or (w.tunnel and w.tunnel.cutscene)
-        speed = 0 if frozen else round(p.speed * p.weapon.move_mult, 1)
+        speed = 0 if frozen else round(p.pace, 1)
         frame = int(p.step_t * 9) % 4 if p.moving else 0
         return [round(p.x, 1), round(p.y, 1), speed,
                 "player_%s_%d" % (p.weapon.key, frame) if p.alive_player and not p.controls_locked else ""]
