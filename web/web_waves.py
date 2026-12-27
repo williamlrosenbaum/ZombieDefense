@@ -39,6 +39,14 @@ class WaveDirector(ArcadeDirector):
     GAP_RAMP = (1.25, 0.75)     # spawn-gap multiplier at the start / end of a wave
     BOSS_EVERY = 3              # waves
     BOSS_AT = 0.75              # how far into the wave the boss comes
+    BOSSES_MAX = 3              # in one wave. The late ones bring two, then one more every 2 waves
+    BOSSES_LATE = 8             # the first wave that brings two; from then on every wave has bosses
+    BOSSES_AT = (0.3, 0.9)      # how far into the wave the first and the last of several come
+    BOSS_HEALTH = (1.2, 0.2)    # boss health in the first boss wave, and how much of it each later
+                                # wave adds
+    HARD_WAVE = 7               # the first wave with hardened zombies (web_hardened.py) ...
+    HARD = (0.12, 0.6)          # ... and their share: what each wave adds, and the most there can be
+    HARD_NEVER = ("bomber",)
     # the next wave starts once this share of the last one is alive, but never while more
     # than NEXT_MAX are - or NEXT_WAIT seconds after the last spawn, whatever is left
     NEXT_AT = 0.25
@@ -55,8 +63,7 @@ class WaveDirector(ArcadeDirector):
     FILL_ARMOR = 0.5            # ... and at least this share of those walkers wear armor
     # the endgame, from the first wave after every type is out. `rank` counts its waves: 1, 2, 3 ...
     ENDGAME = 6
-    BOSS_EVERY_LATE = 2
-    HEALTH = 1.05               # health multiplies by this every rank, bosses included
+    HEALTH = 1.12               # health multiplies by this every rank, bosses included
     ALPHAS = (0.02, 0.12)       # share of zombies that are alphas: per rank, at most
     SPEED = (0.015, 0.12)       # how much faster every zombie is: per rank, at most
     DAMAGE = (0.06, 0.8)        # how much harder they hit you and the camp: per rank, at most
@@ -91,7 +98,10 @@ class WaveDirector(ArcadeDirector):
         self.size = int(size * self.theme.size)
         self.left = self.size           # still to spawn
         self.since_spawn = 0.0
-        self.halfway = self.boss_sent = False
+        self.halfway = False
+        self.bosses_at = self.plan_bosses()
+        if self.number == self.HARD_WAVE:
+            self.world.events.append(("hardened", None))
         self.spawn_timer = 1.0
 
     @property
@@ -103,11 +113,18 @@ class WaveDirector(ArcadeDirector):
         """How much of the wave has spawned, 0 to 1."""
         return 1.0 - self.left / self.size
 
+    def plan_bosses(self):
+        """-> how far into this wave each of its bosses comes."""
+        if self.number < self.BOSSES_LATE:
+            return [self.BOSS_AT] if self.number % self.BOSS_EVERY == 0 else []
+        n = min(self.BOSSES_MAX, 2 + (self.number - self.BOSSES_LATE) // 2)
+        first, last = self.BOSSES_AT
+        return [first + (last - first) * i / (n - 1) for i in range(n)]
+
     @property
-    def boss_due(self):
-        if self.number > self.ENDGAME:
-            return (self.number - self.ENDGAME) % self.BOSS_EVERY_LATE == 0
-        return self.number % self.BOSS_EVERY == 0
+    def hard_share(self):
+        per_wave, most = self.HARD
+        return min(most, per_wave * max(0, self.number - self.HARD_WAVE + 1))
 
     @property
     def heavies(self):
@@ -173,8 +190,9 @@ class WaveDirector(ArcadeDirector):
         return random.choices(kinds, weights)[0]
 
     def spawn_one(self, kind, route, armor):
-        self.strengthen(self.world.spawn_zombie(kind, route, self.hp_mult() * self.HEALTH ** self.rank,
-                                                armor))
+        z = self.world.spawn_zombie(kind, route, self.hp_mult() * self.HEALTH ** self.rank, armor)
+        self.strengthen(z)
+        z.hardened = kind not in self.HARD_NEVER and random.random() < self.hard_share
 
     def strengthen(self, z):
         """The endgame's extra speed and damage."""
@@ -185,14 +203,14 @@ class WaveDirector(ArcadeDirector):
         z.camp_dps *= harder
 
     def spawn_boss(self):
-        before = len(self.world.zombies)
-        super().spawn_boss()
-        for z in self.world.zombies[before:]:
-            z.max_hp *= self.HEALTH ** self.rank
-            z.hp = z.max_hp
-            if z.armored:
-                z.armor_max = z.armor_hp = z.max_hp * 0.6
-            self.strengthen(z)
+        """The two kinds take turns."""
+        kind = "queen" if self.bosses_sent % 2 else "boss"
+        self.bosses_sent += 1
+        first, more = self.BOSS_HEALTH
+        mult = (self.world.mapdef.boss_mult * first * (1.0 + more * (self.number - self.BOSS_EVERY))
+                * self.HEALTH ** self.rank)
+        self.strengthen(self.world.spawn_zombie(kind, self.next_route(), mult))
+        self.world.events.append(("boss", kind))
 
     def spawn_group(self):
         lvl, tunnel = self.level, self.world.tunnel
@@ -223,9 +241,8 @@ class WaveDirector(ArcadeDirector):
             if (tunnel and tunnel.state == "sealed"         # never as a wave starts
                     and lvl >= self.world.mapdef.tunnel["arcade_level"]):
                 tunnel.schedule(0.0)
-        if (not self.boss_sent and self.boss_due
-                and self.progress >= self.BOSS_AT):
-            self.boss_sent = True
+        if self.bosses_at and self.progress >= self.bosses_at[0]:
+            self.bosses_at.pop(0)
             self.spawn_boss()
 
 

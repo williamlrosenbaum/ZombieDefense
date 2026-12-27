@@ -153,7 +153,7 @@ function receive(data) {
   if (m.ops) tk.apply(m.ops);
   if (m.me) corrected(m.me);
   if (m.moves) moved(m.moves);
-  if (m.shake && settings.shake !== false) shake = Math.min(10, shake + m.shake);
+  if (m.shake && settings.shake !== false) shake = Math.max(shake, m.shake);
   for (const [what, name, value] of m.sounds ?? []) {
     if (what === "sfx") audio.sfx(name, value);
     else if (what === "play") audio.musicPlay(name, value);

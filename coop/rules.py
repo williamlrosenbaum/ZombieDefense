@@ -10,6 +10,7 @@ import time
 from contextlib import contextmanager
 
 import web_main                                                 # noqa: F401  (switches the web rules on)
+import web_hardened
 import web_levels
 import web_lives
 import web_maps
@@ -44,6 +45,8 @@ class CoopDirector(web_waves.WaveDirector):
     NEXT_MAX = 22
     HEAVY_MAX = (6, 11)
     CROWD_START = 32
+    BOSSES_MAX = 4
+    BOSS_HEALTH = (1.4, 0.25)
 
     def gap_mult(self):
         both = sum(not p.gone for p in self.world.players) > 1
@@ -148,6 +151,8 @@ world_module.ArcadeDirector = CoopDirector
 
 # ---------------------------------------------------------------- the world
 class CoopWorld(world_module.World):
+    shooting = None                                     # the survivor who is moving and shooting now
+
     def __init__(self, scene, mapdef, names):
         self.lives = LIVES
         super().__init__(scene, mapdef, None, "arcade")
@@ -176,7 +181,11 @@ class CoopWorld(world_module.World):
         return a if (a.x - e.x) ** 2 + (a.y - e.y) ** 2 <= (b.x - e.x) ** 2 + (b.y - e.y) ** 2 else b
 
     def add_shake(self, amount):
-        self.scene.shake += amount
+        """A survivor's own gun shakes only their own screen, and anything else shakes both. Shakes
+        don't add up: two guns at once would shake faster than it can wear off."""
+        shake = self.scene.shake
+        for p in [self.shooting] if self.shooting else self.players:
+            shake[p.index] = max(shake[p.index], amount)
 
     def explode(self, x, y, radius, damage, hurt_player=False, source=None, visual=True):
         super().explode(x, y, radius, damage, False, source, visual)
@@ -204,7 +213,7 @@ class CoopWorld(world_module.World):
 
     def update(self, dt):
         if self.tunnel and self.tunnel.cutscene:
-            self.add_shake(0.7)
+            self.add_shake(4)
             super().update(dt)
             for p in self.players:
                 p.own["prompt"] = p.own["progress"] = None
@@ -216,7 +225,9 @@ class CoopWorld(world_module.World):
         for p in self.players:
             if not p.gone:
                 with self.focus(p):
+                    self.shooting = p
                     p.update(dt)
+                    self.shooting = None
                     lit += self.interact(p, dt)
         for s in lit:
             s.highlight = True
@@ -445,7 +456,7 @@ class CoopGame(Scene):
         self.inputs = [RemoteInput(), RemoteInput()]
         self.net = NetCanvas()
         super().__init__(Desk(self.net, self.inputs[0], NetAudio(), assets))
-        self.shake = 0.0
+        self.shake = [0.0, 0.0]                         # on each one's screen, since the last update
         self.mapdef = mapdef
         self.world = CoopWorld(self, self.mapdef, names)
         self.screens = [Screen(self, p) for p in self.world.players]
@@ -502,6 +513,8 @@ class CoopGame(Scene):
             elif name == "boss":
                 self.banner("ABOMINATION", "HIT THE GLOWING WEAK SPOT", (230, 120, 230))
                 self.audio.sfx("boss_roar")
+            elif name == "hardened":
+                self.banner(*web_hardened.BANNER)
             elif name == "tunnel_rumble":
                 self.banner("THE GROUND IS SHAKING", "SOMETHING IS DIGGING TOWARD THE CAMP",
                             (230, 170, 90))

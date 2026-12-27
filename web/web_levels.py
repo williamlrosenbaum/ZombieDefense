@@ -426,7 +426,8 @@ class Upgrades:
             if near:
                 if random.random() < 0.25:
                     self.world.effects.sparks(z.x, z.y, 2, "#7ad0ff")
-                z.hp -= SHOCK_DAMAGE * seconds          # goes past armor, without the noise of a hit
+                # goes past armor, without the noise of a hit
+                z.hp -= SHOCK_DAMAGE * seconds * (web_hardened.HARDENED if z.hardened else 1)
                 if z.hp <= 0:
                     z.kill()
 
@@ -717,6 +718,12 @@ class TreeGameplayScene(gameplay.GameplayScene):
                 return
         super().update(dt)
 
+    def handle_events(self):
+        hardened = ("hardened", None) in self.world.events
+        super().handle_events()
+        if hardened:
+            self.hud.show_banner(*web_hardened.BANNER)
+
 
 def pause_menu(scene, x, y, items, **kwargs):
     """The game's own pause menu, with the trees in it."""
@@ -730,3 +737,4 @@ gameplay.HUD = TreeHUD
 gameplay.GameplayScene = TreeGameplayScene
 
 from web_tree import TreeScene                                  # noqa: E402  (it needs TREES)
+import web_hardened                                             # noqa: E402  (it needs Upgrades)
