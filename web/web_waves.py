@@ -9,8 +9,13 @@ The game never announces any of it. Importing this file switches it on; the desk
 the pacing in ArcadeDirector."""
 import random
 
+from zombie_defense.content.maps import MAPS
 from zombie_defense.game import world as world_module
 from zombie_defense.game.waves import BOMBER_ARCADE_MAX, UNLOCK, WEIGHT, ArcadeDirector
+
+# the Forest and the Wasteland on top of the demo's own late game were too much: less health there
+MAPS[1].boss_mult = 1.15
+MAPS[2].hp_mult, MAPS[2].boss_mult = 1.5, 1.3
 
 # endgame wave themes. "more" multiplies how often a kind comes; the rest have defaults in Theme
 THEMES = {
@@ -28,24 +33,24 @@ class Theme:
 
 
 class WaveDirector(ArcadeDirector):
-    SIZE_FIRST = 34             # zombies in the first wave ...
+    SIZE_FIRST = 44             # zombies in the first wave ...
     SIZE_STEP = 10              # ... how many more in each one after it ...
     SIZE_MAX = 110              # ... and the most there can be
     LEVELS_PER_WAVE = 2
     EASY = 0.25                 # this much of each wave is walkers only
-    GAP = (2.1, 0.09)           # base seconds between spawns, and how much faster per level ...
+    GAP = (1.15, 0.02)          # base seconds between spawns, and how much faster per level ...
     GAP_TOUGH = (2.4, 0.12)     # the same on maps where every zombie has extra health: a gentler start
     GAP_MIN = 0.9               # ... down to this
     GAP_RAMP = (1.25, 0.75)     # spawn-gap multiplier at the start / end of a wave
     BOSS_EVERY = 3              # waves
     BOSS_AT = 0.75              # how far into the wave the boss comes
     BOSSES_MAX = 3              # in one wave. The late ones bring two, then one more every 2 waves
-    BOSSES_LATE = 8             # the first wave that brings two; from then on every wave has bosses
+    BOSSES_LATE = 9             # the first wave that brings two; from then on every wave has bosses
     BOSSES_AT = (0.3, 0.9)      # how far into the wave the first and the last of several come
     BOSS_HEALTH = (1.2, 0.2)    # boss health in the first boss wave, and how much of it each later
                                 # wave adds
     HARD_WAVE = 7               # the first wave with hardened zombies (web_hardened.py) ...
-    HARD = (0.12, 0.6)          # ... and their share: what each wave adds, and the most there can be
+    HARD = (0.1, 0.6)           # ... and their share: what each wave adds, and the most there can be
     HARD_NEVER = ("bomber",)
     # the next wave starts once this share of the last one is alive, but never while more
     # than NEXT_MAX are - or NEXT_WAIT seconds after the last spawn, whatever is left
@@ -63,7 +68,7 @@ class WaveDirector(ArcadeDirector):
     FILL_ARMOR = 0.5            # ... and at least this share of those walkers wear armor
     # the endgame, from the first wave after every type is out. `rank` counts its waves: 1, 2, 3 ...
     ENDGAME = 6
-    HEALTH = 1.12               # health multiplies by this every rank, bosses included
+    HEALTH = 1.08               # health multiplies by this every rank, bosses included
     ALPHAS = (0.02, 0.12)       # share of zombies that are alphas: per rank, at most
     SPEED = (0.015, 0.12)       # how much faster every zombie is: per rank, at most
     DAMAGE = (0.06, 0.8)        # how much harder they hit you and the camp: per rank, at most

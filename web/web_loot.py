@@ -18,6 +18,8 @@ GUN_CHANCE = [(1, 0.02), (3, 0.04), (5, 0.06), (7, 0.08)]   # that a box has a g
 GUN_WAVE = {"rifle": 4, "sniper": 6, "lmg": 6}              # the first wave with these; the rest: any
 
 MAPS[0].coin_mult = 0.85            # the Meadow, where walkers dropped twice what they do elsewhere
+MAPS[1].coin_mult = 1.0             # the Forest and the Wasteland: tougher zombies, so they pay in full
+MAPS[2].coin_mult = 1.0
 
 _prizes = LootBoxPickup.prizes
 

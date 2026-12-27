@@ -40,13 +40,17 @@ web_lives.LIVES = LIVES         # the row of hearts
 
 
 class CoopDirector(web_waves.WaveDirector):
-    SIZE_FIRST, SIZE_STEP, SIZE_MAX = 62, 14, 150
-    GAP = (1.65, 0.055)
+    SIZE_FIRST, SIZE_STEP, SIZE_MAX = 76, 14, 150
+    GAP = (1.35, 0.035)
     NEXT_MAX = 22
     HEAVY_MAX = (6, 11)
     CROWD_START = 32
     BOSSES_MAX = 4
     BOSS_HEALTH = (1.4, 0.25)
+    # a harder late game than for one player
+    HEALTH = 1.12
+    BOSSES_LATE = 8
+    HARD = (0.12, 0.6)
 
     def gap_mult(self):
         both = sum(not p.gone for p in self.world.players) > 1
