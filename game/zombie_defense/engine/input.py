@@ -12,7 +12,7 @@ class Input:
     """Tracks held keys plus keys/buttons pressed since the last game step."""
 
     def __init__(self, root, canvas):
-        self.down = set()
+        self.down = {}                  # held keys, in the order they were pressed
         self.pressed = set()
         self.released = set()
         self.typed = []                 # every KeyPress incl. auto-repeat (menus)
@@ -42,12 +42,12 @@ class Input:
         key = self._name(event)
         if key not in self.down:
             self.pressed.add(key)
-        self.down.add(key)
+        self.down[key] = True
         self.typed.append(key)
 
     def _key_up(self, event):
         key = self._name(event)
-        self.down.discard(key)
+        self.down.pop(key, None)
         self.released.add(key)
 
     def _focus_lost(self, _event):
@@ -73,6 +73,16 @@ class Input:
     # ------------------------------------------------------------ queries
     def held(self, *keys):
         return any(k in self.down for k in keys)
+
+    def axis(self, back, ahead):
+        """-1, 0 or 1 for two opposite directions, each a tuple of keys. With both held, the one
+        pressed last wins, so turning around is instant and a key that seems held never blocks it."""
+        for key in reversed(self.down):
+            if key in back:
+                return -1
+            if key in ahead:
+                return 1
+        return 0
 
     def hit(self, *keys):
         """True if any of the keys was pressed this step (no auto-repeat)."""

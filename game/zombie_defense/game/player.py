@@ -168,8 +168,8 @@ class Player(Entity):
             self.moving = False
             return
 
-        dx = (1 if inp.held("d", "right") else 0) - (1 if inp.held("a", "left") else 0)
-        dy = (1 if inp.held("s", "down") else 0) - (1 if inp.held("w", "up") else 0)
+        dx = inp.axis(("a", "left"), ("d", "right"))
+        dy = inp.axis(("w", "up"), ("s", "down"))
         self.moving = bool(dx or dy)
         if self.moving:
             n = math.hypot(dx, dy)

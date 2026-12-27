@@ -238,7 +238,6 @@ class WeaponPickup(Pickup):
         self.key = key
         cls = WEAPON_CLASSES[key]
         self.state = state or {"mag": cls.mag_size, "reserve": (cls.reserve_max or 0) // 2}
-        self.glow = world.new_item("oval", "pickup", outline="#ffe070", width=2)
 
     def image(self):
         return self.world.assets.img("wicon_" + self.key)
@@ -258,14 +257,3 @@ class WeaponPickup(Pickup):
             self.world.pickups.append(WeaponPickup(self.world, player.x, player.y, old.key,
                                                    old.to_dict()))
         self.remove()
-
-    def render(self):
-        super().render()
-        if self.alive:
-            r = 16 + math.sin(self.age * 4) * 3
-            x, y = self.x + self.world.ox, self.y + self.world.oy
-            self.world.canvas.coords(self.glow, x - r, y - r, x + r, y + r)
-
-    def remove(self):
-        super().remove()
-        self.world.canvas.delete(self.glow)

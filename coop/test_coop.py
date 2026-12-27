@@ -15,6 +15,7 @@ import netcanvas                                                # noqa: E402
 import rules                                                    # noqa: E402
 import web_levels                                               # noqa: E402
 from tkweb import CREATE, DELETE, LOWER                          # noqa: E402
+from zombie_defense.content.maps import MAPS                    # noqa: E402
 
 DT = 1 / 60
 
@@ -40,6 +41,18 @@ class Shared(unittest.TestCase):
         play(game, 0.1)
         self.assertGreater(bob.x, bob_x)
         self.assertLess(sue.x, sue_x)
+
+    def test_of_two_opposite_keys_the_last_one_wins(self):
+        """So a key whose release got lost can't hold you in place."""
+        game, _w, bob, _sue = new_game()
+        game.inputs[0].receive(["+a", "+d"])
+        x = bob.x
+        play(game, 0.1)
+        self.assertGreater(bob.x, x)
+        game.inputs[0].receive(["-d"])
+        x = bob.x
+        play(game, 0.1)
+        self.assertLess(bob.x, x)
 
     def test_one_pot_of_coins(self):
         game, w, _bob, sue = new_game()
@@ -109,6 +122,11 @@ class Map(unittest.TestCase):
                     seen.add(tile)
                     todo.append(tile)
         self.assertLessEqual(gm.spot_tiles, seen)
+
+    def test_you_start_clear_of_the_tents(self):
+        for mapdef in MAPS:
+            for p in rules.CoopGame(["BOB", "SUE"], server.assets, mapdef).world.players:
+                self.assertFalse(p.world.map.is_solid(p.x, p.y), mapdef.name)
 
     def test_each_pad_faces_a_road(self):
         _game, w, _bob, _sue = new_game()

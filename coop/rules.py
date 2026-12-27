@@ -84,7 +84,7 @@ class CoopPlayer(world_module.Player):
         """A ring in the survivor's own colour, and their name."""
         self.index, self.name, self.side = index, name, side
         ring, text = COLORS[index]
-        self.x += side
+        self.step_aside()
         self.ring = self.world.new_item("oval", "decal", fill="", outline=ring, width=2)
         self.label = SpriteItem(self.world, "overlay")
         self.label.set(FONT.render(name, text, 2), 0, 0)
@@ -114,7 +114,11 @@ class CoopPlayer(world_module.Player):
 
     def respawn(self):
         super().respawn()
-        self.x += self.side
+        self.step_aside()
+
+    def step_aside(self):
+        """To their own side of the camp fire, but not into a tent."""
+        self.x, self.y = self.world.map.resolve_circle(self.x + self.side, self.y, self.radius)
 
     def leave(self):
         self.gone = True

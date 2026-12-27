@@ -55,6 +55,7 @@ Python 3.8+ with Tk 8.6+. The first launch takes a little longer while it makes 
 | `web/tkweb.py` | Stand-in for tkinter; sends each frame's drawing changes to JavaScript |
 | `web/tkcanvas.js` | Keeps the canvas items and paints them |
 | `web/audio.js` | Unpacks and plays the sounds and music |
+| `web/keys.js` | The keyboard, for both pages; makes sure no key press or release gets lost |
 | `web/web_main.py` | Starts Arcade, connects sound and saving; also holds `Bench`, the speed test |
 | `web/web_lives.py` | The demo's rules: three lives, and no healing in camp |
 | `web/web_waves.py` | The demo's pacing: hidden waves that overlap and build from easy to hard, then a harder endgame |

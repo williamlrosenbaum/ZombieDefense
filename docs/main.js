@@ -1,6 +1,7 @@
 // Loads Python (Pyodide) and the game, feeds it keys and mouse, and runs the frame loop.
 import { TkCanvas } from "./tkcanvas.js?v=8bd58181e7";
 import { GameAudio } from "./audio.js?v=d312895250";
+import { listenKeys } from "./keys.js?v=3a3f1e511f";
 
 // Python (Pyodide) is served from this site's own pyodide/ folder, put there by build.py
 const PYODIDE = new URL("pyodide/", import.meta.url).href;
@@ -61,25 +62,19 @@ const answers = new Map();
 let tickets = 0;
 
 // ---------------------------------------------------------------- keys and mouse
-const KEYS = { Enter: "Return", Escape: "Escape", " ": "space", ArrowUp: "Up", ArrowDown: "Down",
-  ArrowLeft: "Left", ArrowRight: "Right", Delete: "Delete", Backspace: "BackSpace", Tab: "Tab" };
-
 function listen(event) {
   const send = event.callKwargs ? (...a) => event(...a) : event;
-  const keysym = (e) => (e.code === "NumpadEnter" ? "KP_Enter" : KEYS[e.key] ?? e.key);
   const at = (e) => {
     const r = el.getBoundingClientRect();
     return [Math.round((e.clientX - r.left) * 1024 / r.width),
       Math.round((e.clientY - r.top) * 768 / r.height)];
   };
-  el.addEventListener("keydown", (e) => {
-    if (e.ctrlKey || e.metaKey || e.altKey || /^F\d+$/.test(e.key)) return;
-    e.preventDefault();
-    send("<KeyPress>", keysym(e));
+  listenKeys(el, {
+    playing: () => cover.hidden,
+    press: (key) => send("<KeyPress>", key),
+    release: (key) => send("<KeyRelease>", key),
+    letGo: () => send("<FocusOut>"),
   });
-  el.addEventListener("keyup", (e) => send("<KeyRelease>", keysym(e)));
-  el.addEventListener("blur", () => send("<FocusOut>"));
-  el.addEventListener("contextmenu", (e) => e.preventDefault());
   el.addEventListener("pointermove", (e) => send("<Motion>", "", ...at(e)));
   el.addEventListener("pointerdown", (e) => {
     e.preventDefault();
@@ -135,7 +130,7 @@ async function loadSheets() {
 
 async function boot() {
   const manifest = loadSheets();
-  const zip = fetch("game.zip?v=a54b4bfcb5").then((r) => r.arrayBuffer());
+  const zip = fetch("game.zip?v=1b38fb6897").then((r) => r.arrayBuffer());
   status.textContent = "Loading Python (about 12 MB the first time)...";
   const { loadPyodide } = await import(PYODIDE + "pyodide.mjs");
   const py = await loadPyodide({ indexURL: PYODIDE });
