@@ -15,6 +15,9 @@ import netcanvas                                                # noqa: E402
 import rules                                                    # noqa: E402
 import web_levels                                               # noqa: E402
 from tkweb import CREATE, DELETE, LOWER                          # noqa: E402
+from zombie_defense.content.maps import MAPS                    # noqa: E402
+from zombie_defense.game.pickups import LootBoxPickup           # noqa: E402
+from zombie_defense.game.weapons import MAIN_WEAPONS             # noqa: E402
 
 DT = 1 / 60
 
@@ -40,6 +43,18 @@ class Shared(unittest.TestCase):
         play(game, 0.1)
         self.assertGreater(bob.x, bob_x)
         self.assertLess(sue.x, sue_x)
+
+    def test_of_two_opposite_keys_the_last_one_wins(self):
+        """So a key whose release got lost can't hold you in place."""
+        game, _w, bob, _sue = new_game()
+        game.inputs[0].receive(["+a", "+d"])
+        x = bob.x
+        play(game, 0.1)
+        self.assertGreater(bob.x, x)
+        game.inputs[0].receive(["-d"])
+        x = bob.x
+        play(game, 0.1)
+        self.assertLess(bob.x, x)
 
     def test_one_pot_of_coins(self):
         game, w, _bob, sue = new_game()
@@ -110,12 +125,39 @@ class Map(unittest.TestCase):
                     todo.append(tile)
         self.assertLessEqual(gm.spot_tiles, seen)
 
+    def test_you_start_clear_of_the_tents(self):
+        for mapdef in MAPS:
+            for p in rules.CoopGame(["BOB", "SUE"], server.assets, mapdef).world.players:
+                self.assertFalse(p.world.map.is_solid(p.x, p.y), mapdef.name)
+
     def test_each_pad_faces_a_road(self):
         _game, w, _bob, _sue = new_game()
         step = {"l": (-1, 0), "r": (1, 0), "u": (0, -1), "d": (0, 1)}
         for c, r, way in w.map.spots:
             self.assertNotIn((c, r), w.map.path_tiles)
             self.assertIn((c + step[way][0], r + step[way][1]), w.map.path_tiles)
+
+
+class Drops(unittest.TestCase):
+    def test_guns_in_a_loot_box_are_rare_and_rarest_early_on(self):
+        _game, w, bob, _sue = new_game()
+        box, guns = LootBoxPickup(w, 0, 0), set(MAIN_WEAPONS)
+
+        def share(wave):
+            w.waves.number = wave
+            odds = box.prizes(bob)
+            return sum(n for k, n in odds.items() if k in guns) / sum(odds.values())
+
+        self.assertAlmostEqual(share(1), 0.02)
+        self.assertAlmostEqual(share(9), 0.08)
+        w.waves.number = 1
+        self.assertFalse({"rifle", "sniper", "lmg"} & set(box.prizes(bob)))
+        bob.grenades, bob.medkits, bob.armor, bob.holster = 3, bob.max_medkits, bob.max_armor, True
+        self.assertAlmostEqual(share(1), 0.02)              # full of everything: coins, not a gun
+        w.coins = 0
+        with mock.patch("random.choices", return_value=["coins"]):
+            box.collect(bob)
+        self.assertEqual(w.coins, LootBoxPickup.COINS)
 
 
 class Rooms(unittest.TestCase):

@@ -55,11 +55,13 @@ Python 3.8+ with Tk 8.6+. The first launch takes a little longer while it makes 
 | `web/tkweb.py` | Stand-in for tkinter; sends each frame's drawing changes to JavaScript |
 | `web/tkcanvas.js` | Keeps the canvas items and paints them |
 | `web/audio.js` | Unpacks and plays the sounds and music |
+| `web/keys.js` | The keyboard, for both pages; makes sure no key press or release gets lost |
 | `web/web_main.py` | Starts Arcade, connects sound and saving; also holds `Bench`, the speed test |
 | `web/web_lives.py` | The demo's rules: three lives, and no healing in camp |
 | `web/web_waves.py` | The demo's pacing: hidden waves that overlap and build from easy to hard, then a harder endgame |
 | `web/web_crits.py` | The demo's boss weak spots: the next one comes up after 3 hits |
 | `web/web_levels.py` | The demo's upgrade trees: the XP for each choice, what every step gives, and the three cards to pick from |
+| `web/web_loot.py` | The demo's drops: how often zombies leave items and loot boxes, and how rare guns are in them |
 | `web/web_tree.py` | The wheel that shows all the trees (T while playing) |
 | `web/web_maps.py` | The demo's fourth map, Frozen Pass, and the map pictures of the start screen |
 | `web/web_menu.py` | The demo's start screen: four maps, each with Single player and Co-op |

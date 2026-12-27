@@ -130,21 +130,30 @@ class GameMap:
         cx, cy = self.camp_px
         t = C.TILE
 
-        def place(kind, tx, ty, solid_r=0.0):
+        def place(kind, tx, ty, solid=None):
+            """`solid` is half the width and height of what blocks the way, in tiles. Only tiles
+            that are at least half covered count: anything less feels like an invisible wall."""
             x = cx + (tx * ca - ty * sa) * t
             y = cy + (tx * sa + ty * ca) * t
             self.camp_props.append((kind, x, y))
-            if solid_r:
-                for c in range(int((x - solid_r * t) // t), int((x + solid_r * t) // t) + 1):
-                    for r in range(int((y - solid_r * t) // t), int((y + solid_r * t) // t) + 1):
+            if solid:
+                for c in covered(x / t, solid[0]):
+                    for r in covered(y / t, solid[1]):
                         if (c, r) not in self.path_tiles and self.in_bounds(c, r):
                             self.solid.add((c, r))
 
-        place("tent", -2.1, 1.7, 0.6)
-        place("tent2", 2.1, 1.7, 0.6)
-        place("ammo", -2.7, -0.7, 0.2)
-        place("crate", 2.7, -0.6, 0.2)
-        place("crate", 3.0, 0.3, 0.0)
+        def covered(middle, half):
+            lo, hi = middle - half, middle + half
+            enough = min(1.0, hi - lo) * 0.5 - 0.01
+            return [i for i in range(int(lo // 1), int(hi // 1) + 1)
+                    if min(hi, i + 1) - max(lo, i) >= enough]
+
+        tent, box = (1.05, 0.85), (0.45, 0.4)
+        place("tent", -2.1, 1.7, tent)
+        place("tent2", 2.1, 1.7, tent)
+        place("ammo", -2.7, -0.7, box)
+        place("crate", 2.7, -0.6, box)
+        place("crate", 3.0, 0.3)
         # logs around the fire: side logs stay vertical unless the layout is turned 90 degrees
         upright = ca != 0
         place("logh" if upright else "logv", 0.0, 1.0)

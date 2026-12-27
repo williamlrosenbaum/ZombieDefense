@@ -4,6 +4,7 @@
 // lets the server's answer correct it, and it glides everything else from one update to the next.
 import { TkCanvas } from "../tkcanvas.js";
 import { GameAudio } from "../audio.js";
+import { listenKeys } from "../keys.js";
 
 const MANIFEST = new URL("../manifest.json", import.meta.url);
 const $ = (id) => document.getElementById(id);
@@ -231,10 +232,15 @@ function resolve(x, y) {
   return [Math.max(r, Math.min(1024 - r, x)), Math.max(r, Math.min(768 - r, y))];
 }
 
+/** The same as Input.axis in engine/input.py: of two opposite keys, the last one pressed wins. */
+function axis(back, ahead) {
+  const key = [...down].findLast((k) => back.includes(k) || ahead.includes(k));
+  return key === undefined ? 0 : back.includes(key) ? -1 : 1;
+}
+
 function step() {
   if (socket?.readyState !== 1 || !pos) return;
-  const held = (...keys) => keys.some((k) => down.has(k));
-  const dx = held("d", "right") - held("a", "left"), dy = held("s", "down") - held("w", "up");
+  const dx = axis(["a", "left"], ["d", "right"]), dy = axis(["w", "up"], ["s", "down"]);
   if ((dx || dy) && speed && state === "play") {
     const far = speed / 60 / Math.hypot(dx, dy);
     pos = resolve(pos[0] + dx * far, pos[1] + dy * far);
@@ -329,24 +335,17 @@ function frame(now) {
 }
 
 // ---------------------------------------------------------------- keys and mouse (as in main.js)
-const KEYS = { Enter: "return", Escape: "escape", " ": "space", ArrowUp: "up", ArrowDown: "down",
-  ArrowLeft: "left", ArrowRight: "right", Delete: "delete", Backspace: "backspace", Tab: "tab" };
-const keyName = (e) => (e.code === "NumpadEnter" ? "kp_enter" : KEYS[e.key] ?? e.key.toLowerCase());
 const aim = (e) => {
   const r = el.getBoundingClientRect();
   mouse = [Math.round((e.clientX - r.left) * 1024 / r.width), Math.round((e.clientY - r.top) * 768 / r.height)];
 };
-function letGo() { down.clear(); events.push("~"); }
 
-el.addEventListener("keydown", (e) => {
-  if (e.ctrlKey || e.metaKey || e.altKey || /^F\d+$/.test(e.key)) return;
-  e.preventDefault();
-  down.add(keyName(e));
-  events.push("+" + keyName(e));
+listenKeys(el, {
+  playing: () => cover.hidden,
+  press: (key) => { down.add(key); events.push("+" + key); },
+  release: (key) => { down.delete(key); events.push("-" + key); },
+  letGo: () => { down.clear(); events.push("~"); },
 });
-el.addEventListener("keyup", (e) => { down.delete(keyName(e)); events.push("-" + keyName(e)); });
-el.addEventListener("blur", letGo);
-el.addEventListener("contextmenu", (e) => e.preventDefault());
 el.addEventListener("pointermove", aim);
 el.addEventListener("pointerdown", (e) => {
   e.preventDefault();
@@ -356,8 +355,8 @@ el.addEventListener("pointerdown", (e) => {
   events.push("!" + (e.button + 1));
 });
 el.addEventListener("pointerup", (e) => { aim(e); events.push("?" + (e.button + 1)); });
-document.addEventListener("visibilitychange", () => {   // a hidden tab stops sending: let go first
-  if (document.hidden) { letGo(); send(JSON.stringify([++seq, ...mouse, ...events])); events = []; }
+document.addEventListener("visibilitychange", () => {   // a hidden tab stops sending: say what let go
+  if (document.hidden) { send(JSON.stringify([++seq, ...mouse, ...events])); events = []; }
 });
 document.addEventListener("keydown", (e) => {           // Esc also ends a pause
   if (e.key === "Escape" && state === "paused" && document.activeElement !== el) $("act").click();

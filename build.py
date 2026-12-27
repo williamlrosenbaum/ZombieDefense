@@ -219,7 +219,7 @@ def copy_coop():
     out = SITE / "coop"
     shutil.rmtree(out, ignore_errors=True)
     shutil.copytree(WEB / "coop", out)
-    stamp("coop/coop.js", "tkcanvas.js", "audio.js", "manifest.json")
+    stamp("coop/coop.js", "tkcanvas.js", "audio.js", "keys.js", "manifest.json")
     stamp("coop/index.html", "coop.js", folder=out)
 
 
@@ -236,11 +236,11 @@ def main():
             z.write(p, p.relative_to(GAME).as_posix())
         for name in ("tkweb.py", "web_main.py", "web_manual.py", "web_lives.py",
                      "web_waves.py", "web_crits.py", "web_levels.py", "web_tree.py", "web_scores.py",
-                     "web_maps.py", "web_menu.py"):
+                     "web_maps.py", "web_menu.py", "web_loot.py"):
             z.write(WEB / name, name)
-    for name in ("index.html", "tkcanvas.js", "audio.js", "main.js"):
+    for name in ("index.html", "tkcanvas.js", "audio.js", "keys.js", "main.js"):
         shutil.copy(WEB / name, SITE / name)
-    stamp("main.js", "tkcanvas.js", "audio.js", "manifest.json", "game.zip")
+    stamp("main.js", "tkcanvas.js", "audio.js", "keys.js", "manifest.json", "game.zip")
     stamp("index.html", "main.js")              # last: it names the finished main.js
     copy_pyodide()
     copy_coop()
