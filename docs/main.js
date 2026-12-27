@@ -130,7 +130,7 @@ async function loadSheets() {
 
 async function boot() {
   const manifest = loadSheets();
-  const zip = fetch("game.zip?v=1b38fb6897").then((r) => r.arrayBuffer());
+  const zip = fetch("game.zip?v=d46695f780").then((r) => r.arrayBuffer());
   status.textContent = "Loading Python (about 12 MB the first time)...";
   const { loadPyodide } = await import(PYODIDE + "pyodide.mjs");
   const py = await loadPyodide({ indexURL: PYODIDE });

@@ -236,7 +236,7 @@ def main():
             z.write(p, p.relative_to(GAME).as_posix())
         for name in ("tkweb.py", "web_main.py", "web_manual.py", "web_lives.py",
                      "web_waves.py", "web_crits.py", "web_levels.py", "web_tree.py", "web_scores.py",
-                     "web_maps.py", "web_menu.py"):
+                     "web_maps.py", "web_menu.py", "web_loot.py"):
             z.write(WEB / name, name)
     for name in ("index.html", "tkcanvas.js", "audio.js", "keys.js", "main.js"):
         shutil.copy(WEB / name, SITE / name)

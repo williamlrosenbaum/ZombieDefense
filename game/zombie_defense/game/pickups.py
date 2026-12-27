@@ -160,6 +160,7 @@ class LootBoxPickup(Pickup):
     life = 35.0
     collect_radius = 22.0
     CAMP_REPAIR = 150
+    COINS = 50
     # prize: weight (weapons are rare, the sniper rarest)
     PRIZES = {"grenade": 30, "medkit": 24, "repair": 22, "vest": 18, "holster": 3,
               "smg": 4, "shotgun": 3, "rifle": 2, "sniper": 1, "lmg": 1}
@@ -202,6 +203,9 @@ class LootBoxPickup(Pickup):
         elif prize == "repair":
             w.camp.repair(self.CAMP_REPAIR)
             label = "CAMP REPAIRED +%d" % self.CAMP_REPAIR
+        elif prize == "coins":
+            w.add_coins(self.COINS)
+            label = "%d COINS" % self.COINS
         elif prize == "holster":
             player.holster = True
             label = "HOLSTER - CARRY 2 MAIN GUNS"

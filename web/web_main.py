@@ -11,6 +11,7 @@ unchanged; the pieces that can't work in a browser are swapped here, before it l
 - weak spots   -> web_crits.py: a boss's next one comes after 3 hits, not 3 seconds
 - pacing       -> web_waves.py: hidden waves that overlap and build from easy to hard
 - levels       -> web_levels.py: upgrade trees to climb as your XP goes up, drawn by web_tree.py
+- drops        -> web_loot.py: useful items first, few loot boxes, and guns in them are rare
 - maps         -> web_maps.py: a fourth one, Frozen Pass
 - start screen -> web_menu.py: single player or co-op, on every map
 - leaderboard  -> web_scores.py: one top 5 per map for all visitors, and the name box
@@ -42,6 +43,7 @@ from zombie_defense.engine.audio import AudioEngine, _SilentBackend  # noqa: E40
 import web_crits                                                # noqa: E402,F401
 import web_lives                                                # noqa: E402,F401
 import web_levels                                               # noqa: E402,F401
+import web_loot                                                 # noqa: E402,F401
 import web_manual                                               # noqa: E402,F401
 import web_maps                                                 # noqa: E402,F401
 import web_menu                                                 # noqa: E402,F401  (before web_scores)
