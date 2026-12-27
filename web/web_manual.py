@@ -29,7 +29,7 @@ PAGES = [
             ("", W),
             ("THE LONGER YOU LAST, THE HARDER IT GETS. THEY COME", W),
             ("FASTER, TOUGHER AND IN BIGGER NUMBERS, WITH", W),
-            ("A BOSS EVERY FEW MINUTES.", W),
+            ("MORE AND MORE BOSSES.", W),
             ("", W),
             ("SHOOT THEM, GRAB THEIR COINS, AND SPEND THE COINS", G),
             ("ON TRAPS, TURRETS AND BETTER GUNS.", G),
@@ -57,6 +57,7 @@ PAGES = [
             ("", W),
             ("ARMOR ADDS HALF AGAIN, AND EVERY ZOMBIE IS WORTH", W),
             ("MORE THE LONGER YOU LAST.", W),
+            ("KILLS BY TRAPS AND TURRETS GIVE HALF AS MUCH.", R),
             ("", W),
             ("THE SCORE COUNTS WHEN THE RUN IS OVER. QUITTING", B),
             ("EARLY DOES NOT SAVE IT. EACH PLAYER'S BEST RUN CAN", B),
@@ -112,11 +113,15 @@ PAGES = [
         ("portrait_alpha", [("ALPHA", R), ("SHOWS UP ONCE YOU LAST LONG ENOUGH. A BIT FASTER", W),
                             ("THAN A WALKER, TWICE AS TOUGH AND HITS HARDER.", W)]),
     ]),
-    ("BOSSES", [(icon, lines) if icon != "crit_0" else
+    ("BOSSES AND HARDENED ZOMBIES", [(icon, lines) if icon != "crit_0" else
                 (icon, [("WEAK SPOT", G), ("EVERY BOSS HAS A GLOWING TARGET. HIT IT FOR 4X", W),
                         ("DAMAGE. IT VANISHES, THEN COMES BACK SOMEWHERE", W),
                         ("ELSE ONCE YOU HIT THE BOSS 3 MORE TIMES.", W)])
-                for icon, lines in _game["BOSSES"]]),
+                for icon, lines in _game["BOSSES"]] + [
+        ("portrait_basic", [("HARDENED", (200, 130, 255)),
+                            ("LATE IN A RUN. A PURPLE RING MEANS TRAPS AND", W),
+                            ("TURRETS BARELY HURT IT. SHOOT IT YOURSELF.", W)]),
+    ]),
     ("DEFENSES", _game["DEFENSES"]),
     ("CAMP AND ITEMS", [
         ("tent_icon", [("THE CAMP", G), ("PRESS B IN CAMP TO SHOP FOR GUNS, GRENADES,", W),

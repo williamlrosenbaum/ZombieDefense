@@ -246,8 +246,8 @@ class Room:
             return
         g.render()
         shared = g.net.update()
-        sounds, shake = g.app.audio.heard(), round(g.shake, 1)
-        g.shake = 0.0
+        sounds, shakes = g.app.audio.heard(), g.shake
+        g.shake = [0.0, 0.0]
         for s, screen in zip(self.seats, g.screens):
             own = screen.net.update()
             private = screen.app.audio.heard()
@@ -272,7 +272,7 @@ class Room:
             self.pictures(s, shared[2] | own[2])
             s.say(netcanvas.message(
                 ops=shared[0] + own[0], moves=shared[1] + own[1], sounds=sounds + private,
-                shake=shake, room=status if news else None, me=[s.seq, *g.me(s.index)]))
+                shake=round(shakes[s.index], 1), room=status if news else None, me=[s.seq, *g.me(s.index)]))
 
     @staticmethod
     def pictures(seat, used):

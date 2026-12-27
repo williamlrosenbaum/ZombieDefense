@@ -13,6 +13,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import server                                                   # noqa: E402  (finds the game's code)
 import netcanvas                                                # noqa: E402
 import rules                                                    # noqa: E402
+import web_hardened                                             # noqa: E402
 import web_levels                                               # noqa: E402
 from tkweb import CREATE, DELETE, LOWER                          # noqa: E402
 from zombie_defense.content.maps import MAPS                    # noqa: E402
@@ -156,6 +157,67 @@ class Shared(unittest.TestCase):
             self.assertEqual(shown[:2], ["LEVEL 3", game.taken[1]])
         play(game, rules.LEVEL_TIME)
         self.assertEqual(names(), [[], []])
+
+    def test_a_gun_shakes_only_its_own_screen(self):
+        game, w, bob, sue = new_game()
+        for p in (bob, sue):
+            p.give_weapon("lmg")
+        game.inputs[0].receive(["!1"])
+        play(game, 1)
+        kick = bob.main.shake
+        self.assertEqual(game.shake, [kick, 0.0])
+        game.inputs[1].receive(["!1"])
+        play(game, 1)
+        self.assertEqual(game.shake, [kick, kick])              # no more than one gun by itself
+        w.explode(500, 300, 50, 10)
+        self.assertEqual(game.shake, [6, 6])
+
+    def test_defenses_get_half_the_xp(self):
+        _game, w, bob, _sue = new_game()
+        def xp(act):
+            z = w.spawn_zombie("beefy", w.map.routes[0], dist=200)
+            z.hp, before = 1, w.stats["xp"]
+            act(z)
+            self.assertFalse(z.alive)
+            return w.stats["xp"] - before
+        def shoot(owner):
+            def act(z):
+                b = Bullet(w, z.x - 40, z.y, 0, 50, 900, 300, owner=owner)
+                b.update(0.1)
+            return act
+        spot = w.spots[0]
+        spot.upgrade(silent=True)
+        def claymore(z):
+            z.x, z.y = spot.tx, spot.ty
+            spot.defense.cooldown = 0
+            spot.update(DT)
+        self.assertEqual([xp(shoot("player")), xp(shoot("turret"))], [50, 25])
+        with mock.patch("zombie_defense.game.zombies.BeefyZombie.triggers_traps", True):
+            self.assertEqual(xp(claymore), 25)
+        self.assertFalse(w.by_defense)
+
+    def test_turrets_barely_hurt_hardened_zombies(self):
+        _game, w, _bob, _sue = new_game()
+        z = w.spawn_zombie("beefy", w.map.routes[0], dist=200)
+        z.hardened = True
+        for owner, damage in (("player", 20), ("turret", 20 * web_hardened.HARDENED)):
+            hp = z.hp
+            Bullet(w, z.x - 40, z.y, 0, 20, 900, 300, owner=owner).update(0.1)
+            self.assertAlmostEqual(hp - z.hp, damage)
+        w.render()
+        self.assertIn(z.hard_ring, w.canvas.items)
+        ring = z.hard_ring
+        z.kill()
+        self.assertNotIn(ring, w.canvas.items)
+
+    def test_more_bosses_late(self):
+        waves = new_game()[1].waves
+        counts = []
+        for n in range(1, 15):
+            waves.number = n - 1
+            waves.start_wave()
+            counts.append(len(waves.bosses_at))
+        self.assertEqual(counts, [0, 0, 1, 0, 0, 1, 0, 2, 2, 3, 3, 4, 4, 4])
 
     def test_shared_upgrades_count_once(self):
         game, w, bob, sue = new_game()
